@@ -78,7 +78,7 @@ export const projects: Project[] = [
 
     github: "https://github.com/Harshjha002/nivora-ledger",
 
-    live: "",
+    live: "https://nivora-ledger.vercel.app/api-docs/",
 
     shortDescription:
       "Production-grade fintech ledger backend with concurrency-safe, idempotent fund transfers and zero-overdraft guarantees under simultaneous load.",
