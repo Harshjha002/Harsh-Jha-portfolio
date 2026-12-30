@@ -351,7 +351,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
   /* ── View ───────────────────────────────────────────── */
 
   return (
-    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-2">
+    <div className="grid gap-x-12 gap-y-5 short:gap-y-3 lg:grid-cols-2">
       {/* Controls (mobile: first) */}
       <div className="lg:col-start-2 lg:row-start-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink pb-3">
@@ -491,7 +491,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
         role="region"
         aria-label="Ledger"
         tabIndex={0}
-        className="h-[19rem] overflow-y-auto lg:col-start-2 lg:row-start-3 lg:self-start"
+        className="h-[19rem] overflow-y-auto short:h-64 lg:col-start-2 lg:row-start-3 lg:self-start"
       >
         <table className="w-full border-separate border-spacing-0 font-mono">
           <caption className="sr-only">Ledger entries for this simulation</caption>

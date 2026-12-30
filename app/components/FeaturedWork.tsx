@@ -1,7 +1,7 @@
 import { featuredProject } from "@/lib/projects";
 import { Panel, PanelFoot } from "./Panels";
 import TransferDemo from "./TransferDemo";
-import { Container, ExternalLink, LedgerRow, PanelHead } from "./ui";
+import { ExternalLink, LedgerRow, PanelBody } from "./ui";
 
 export default function FeaturedWork() {
   const project = featuredProject;
@@ -9,9 +9,7 @@ export default function FeaturedWork() {
 
   return (
     <Panel id={project.slug} label="work-heading">
-      <Container>
-        <PanelHead id="work-heading" project={project} line="work" />
-        <TransferDemo flow={study.flow} />
+      <PanelBody id="work-heading" project={project} line="work" scene={<TransferDemo flow={study.flow} />}>
         <PanelFoot
           stack={project.stack}
           links={
@@ -40,7 +38,7 @@ export default function FeaturedWork() {
             </LedgerRow>
           </dl>
         </PanelFoot>
-      </Container>
+      </PanelBody>
     </Panel>
   );
 }
