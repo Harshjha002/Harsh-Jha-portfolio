@@ -1,18 +1,55 @@
-import type { Metadata } from "next";
-import { DM_Sans, Geist } from 'next/font/google'
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { profile } from "@/lib/profile";
 import "./globals.css";
-import { cn } from "@/lib/utils";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const bricolage = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage",
+  display: "swap",
+});
 
-const dmSans = DM_Sans({
-  weight:['400','500','700'],
-  subsets: ['latin']
-})
+const instrument = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  display: "swap",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
+
+const title = `${profile.name} | ${profile.role}`;
 
 export const metadata: Metadata = {
-  title: "Harsh Jha [Full stack developer]",
-  description: "created by Harsh Jha",
+  metadataBase: new URL(profile.siteUrl),
+  title,
+  description: profile.description,
+  authors: [{ name: profile.name, url: profile.siteUrl }],
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    url: "/",
+    siteName: profile.name,
+    title,
+    description: profile.description,
+    locale: "en_IN",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description: profile.description,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F4F7F5" },
+    { media: "(prefers-color-scheme: dark)", color: "#14211B" },
+  ],
 };
 
 export default function RootLayout({
@@ -22,9 +59,10 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en" className={cn("font-sans", geist.variable)}
+      lang="en"
+      className={`${bricolage.variable} ${instrument.variable} ${plexMono.variable}`}
     >
-      <body className={dmSans.className}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
