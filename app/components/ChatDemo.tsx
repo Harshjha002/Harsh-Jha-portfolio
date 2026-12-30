@@ -2,30 +2,39 @@
 
 import { animate, useMotionValue, useSpring, useTransform } from "motion/react";
 import * as m from "motion/react-m";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { failure, providerName, providers, questions, sharedHistoryNote, type Message, type Provider } from "@/lib/chatDemo";
 import { ease, ms, prefersReducedMotion, s, spring, wait } from "@/lib/motion";
 import { revealOnSmallScreens } from "@/lib/reveal";
 import { buttonStyles } from "./ui";
 
 /*
- * A browser-only simulation of the chatbot. As in the transfer demo, every
- * press is decided at once in a ref and the animation only shows the result,
- * so fast presses can't lose, double or reorder messages.
+ * A browser-only simulation of the chatbot, read from top to bottom: the
+ * conversation, the path to the model, then the questions to ask.
+ *
+ * As in the transfer demo, every press is decided at once in a ref and the
+ * animation only shows the result, so fast presses can't lose, double or
+ * reorder messages.
  */
 
 type Run = { id: number; failed: boolean; history: Message[] };
-type Stage = "idle" | "gather" | "out" | "thinking" | "back" | "failed";
+type Stage = "idle" | "lift" | "join" | "out" | "thinking" | "back" | "failed";
 
-// The wire is drawn on a 100 x 148 grid that stretches to fit the diagram.
-const HEIGHT = 148;
-const START = HEIGHT / 2;
-const END: Record<Provider, number> = { gemini: 33, ollama: 115 };
+type Point = { x: number; y: number };
+/** Measured places in the diagram, in its own pixels. */
+type Places = { slot: Point; exit: Point; history: Point; models: Record<Provider, Point> };
 
-/** Where the packet is on the wire, for t from 0 to 1. */
-const alongX = (t: number) => 150 * (1 - t) ** 2 * t + 150 * (1 - t) * t ** 2 + 100 * t ** 3;
-const alongY = (t: number, end: number) =>
-  START * ((1 - t) ** 3 + 3 * (1 - t) ** 2 * t) + end * (3 * (1 - t) * t ** 2 + t ** 3);
+const mix = (from: number, to: number, t: number) => from + (to - from) * t;
+const clamp = (t: number) => Math.min(1, Math.max(0, t));
+
+/** The wire leaves the message flat, crosses, and meets the model flat. */
+function alongWire(from: Point, to: Point, t: number): Point {
+  const middle = (from.x + to.x) / 2;
+  const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+  return { x: a * from.x + (b + c) * middle + d * to.x, y: (a + b) * from.y + (c + d) * to.y };
+}
+
+const label = (from: Message["from"]) => (from === "you" ? "You" : `${providerName[from]} · Prepared reply`);
 
 export default function ChatDemo() {
   const name = useId();
@@ -33,107 +42,179 @@ export default function ChatDemo() {
   const [provider, setProvider] = useState<Provider>("gemini");
   const [history, setHistory] = useState<Message[]>([]);
   const [stage, setStage] = useState<Stage>("idle");
-  const [lit, setLit] = useState(0);
+  /** What the travelling pill says: the question on the way out, the model on the way back. */
+  const [carried, setCarried] = useState("");
+  /** The history lights up when it grows, and when it is the part that stays. */
   const [keeping, setKeeping] = useState(false);
-  /** Which model the diagram points at during the preview. */
-  const [previewing, setPreviewing] = useState<Provider | null>(null);
 
   const book = useRef<Message[]>([]);
   const run = useRef<Run | null>(null);
   const runSeq = useRef(0);
   const previewed = useRef(false);
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const latestRef = useRef<HTMLDivElement>(null);
+  const previewing = useRef(false);
+
+  const sceneRef = useRef<HTMLDivElement>(null);
   const diagramRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const slotRef = useRef<HTMLDivElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
+  const modelRefs = useRef<Partial<Record<Provider, HTMLElement | null>>>({});
+  const questionRefs = useRef<(HTMLElement | null)[]>([]);
 
-  const end = useSpring(END.gemini, spring.swing);
+  const [places, setPlaces] = useState<Places | null>(null);
+  /** 0: Gemini. 1: Ollama. The wire and the solid fill both follow it. */
+  const swing = useSpring(0, spring.swing);
+  /** 0: on its button below. 1: in its place in the message. */
+  const lift = useMotionValue(0);
+  /** 0: at the message. 1: at the model. */
   const travel = useMotionValue(0);
-  const wire = useTransform(end, (y) => `M0 ${START} C50 ${START} 50 ${y} 100 ${y}`);
-  const packetX = useTransform(travel, (t) => `${alongX(t)}%`);
-  const packetY = useTransform(() => `${(alongY(travel.get(), end.get()) / HEIGHT) * 100}%`);
+  const liftFrom = useRef<Point>({ x: 0, y: 0 });
+  const pillRef = useRef<HTMLDivElement>(null);
+  const pillHalf = useRef(0);
+  const returning = useRef(false);
+
+  const target = (at: Places): Point => ({
+    x: at.models.gemini.x,
+    y: mix(at.models.gemini.y, at.models.ollama.y, swing.get()),
+  });
+  const wire = useTransform(() => {
+    const turn = swing.get();
+    if (!places) return "";
+    const { exit, models } = places;
+    const middle = (exit.x + models.gemini.x) / 2;
+    const y = mix(models.gemini.y, models.ollama.y, turn);
+    return `M${exit.x} ${exit.y} C${middle} ${exit.y} ${middle} ${y} ${models.gemini.x} ${y}`;
+  });
+  /** The solid side of the switch: a window that slides over an inverted copy. */
+  const fill = useTransform(swing, (t) => {
+    const at = clamp(t);
+    return `inset(calc(${at} * (50% + var(--gap) / 2)) 0px calc(${1 - at} * (50% + var(--gap) / 2)) 0px round 4px)`;
+  });
+  const pillAt = (): Point => {
+    // Read all three, so the pill follows any of them.
+    const [up, along] = [lift.get(), travel.get()];
+    swing.get();
+    if (!places) return { x: 0, y: 0 };
+    const { slot, exit, history: saved, models } = places;
+    const inside = (x: number) => Math.max(x, pillHalf.current); // never past the left edge
+    if (along === 0 && up < 1) {
+      return { x: inside(mix(liftFrom.current.x, slot.x, up)), y: mix(liftFrom.current.y, slot.y, up) };
+    }
+    // Out of (or into) its place in the message first, then along the wire.
+    const place = returning.current ? saved : slot;
+    const share = (exit.x - place.x) / (models.gemini.x - place.x);
+    if (along < share) {
+      return { x: inside(mix(place.x, exit.x, along / share)), y: mix(place.y, exit.y, along / share) };
+    }
+    const at = alongWire(exit, target(places), (along - share) / (1 - share));
+    return { x: inside(at.x), y: at.y };
+  };
+  const pillX = useTransform(() => pillAt().x);
+  const pillY = useTransform(() => pillAt().y);
+  // Near the model the pill gets smaller, as if the box takes it in.
+  const pillScale = useTransform(travel, [0, 0.72, 1], [1, 1, 0.35]);
+  const pillOpacity = useTransform(travel, [0, 0.86, 1], [1, 1, 0]);
 
   const status = stage === "failed" ? failure[provider] : sharedHistoryNote(provider, history);
-  const pointsAt = previewing ?? provider;
-  const latest = history[history.length - 1];
-  const packet = stage === "out" || stage === "back";
+  const moving = stage === "lift" || stage === "join" || stage === "out" || stage === "back";
+  const joined = stage === "join" || stage === "out" || stage === "thinking";
+  const last = history.length - 1;
 
   /** Snap the current run to its end state. */
   function finishCurrent() {
     const current = run.current;
     if (!current) return;
     run.current = null;
-    travel.jump(0);
-    setLit(0);
+    stopPill();
     setStage(current.failed ? "failed" : "idle");
+    if (!current.failed && current.history.length > history.length) setKeeping(!prefersReducedMotion());
     setHistory(current.history);
   }
 
-  async function play(next: Run) {
+  /** Stops it where it is. It hides with the stage, and starts fresh next time. */
+  function stopPill() {
+    lift.stop();
+    travel.stop();
+  }
+
+  /** The question leaves its button, joins the message, and crosses to the model. */
+  async function carry(index: number, alive: () => boolean) {
+    const from = questionRefs.current[index]!.getBoundingClientRect();
+    const diagram = diagramRef.current!.getBoundingClientRect();
+    returning.current = false;
+    liftFrom.current = {
+      x: from.left + from.width / 2 - diagram.left,
+      y: from.top + from.height / 2 - diagram.top,
+    };
+    lift.jump(0);
+    travel.jump(0);
+    setCarried(questions[index].text);
+    setStage("lift");
+    await animate(lift, 1, { duration: s(ms.settle), ease: ease.move });
+    if (!alive()) return false;
+    setStage("join");
+    await wait(ms.quick * 2);
+    if (!alive()) return false;
+    setStage("out");
+    await animate(travel, 1, { duration: s(ms.page), ease: ease.move });
+    return alive();
+  }
+
+  async function play(next: Run, index: number, to: Provider) {
     run.current = next;
     const alive = () => run.current?.id === next.id;
-    if (prefersReducedMotion()) return finishCurrent();
-    revealOnSmallScreens(controlsRef.current!, latestRef.current!);
+    if (prefersReducedMotion() || !places) return finishCurrent();
+    revealOnSmallScreens(sceneRef.current!, sceneRef.current!);
 
-    travel.jump(0);
-    setStage("gather");
-    for (let slip = 1; slip <= 3; slip++) {
-      setLit(slip);
-      await wait(ms.quick);
-      if (!alive()) return;
-    }
-    setStage("out");
-    await animate(travel, 1, { duration: s(ms.travel), ease: ease.move });
-    if (!alive()) return;
+    if (!(await carry(index, alive))) return;
     setStage("thinking");
-    await wait(ms.travel);
+    await wait(ms.settle);
     if (!alive()) return;
     if (!next.failed) {
+      returning.current = true;
+      setCarried(providerName[to]);
       setStage("back");
-      await animate(travel, 0, { duration: s(ms.travel), ease: ease.move });
+      await animate(travel, 0, { duration: s(ms.settle), ease: ease.move });
       if (!alive()) return;
     }
     finishCurrent();
   }
 
   /**
-   * One quiet look at what the panel does: a message goes to Gemini, then the
+   * One quiet look at what the panel does: a question goes to Gemini, then the
    * wire swings to Ollama and back. It adds nothing to the history.
    */
   async function preview() {
-    if (previewed.current || prefersReducedMotion()) return;
+    if (previewed.current || prefersReducedMotion() || !places) return;
     previewed.current = true;
     const id = ++runSeq.current;
     const alive = () => runSeq.current === id;
     await wait(ms.settle);
     if (!alive()) return;
-    setPreviewing("gemini");
-    setStage("out");
-    await animate(travel, 1, { duration: s(ms.travel), ease: ease.move });
-    if (!alive()) return;
+    previewing.current = true;
+    if (!(await carry(question, alive))) return;
     setStage("idle");
     for (const next of ["ollama", "gemini"] as const) {
       await wait(ms.settle);
       if (!alive()) return;
-      setPreviewing(next);
-      end.set(END[next]);
+      swing.set(next === "ollama" ? 1 : 0);
       await wait(ms.travel);
       if (!alive()) return;
     }
-    travel.jump(0);
-    setPreviewing(null);
+    stopPill();
+    previewing.current = false;
   }
 
   /** The visitor has taken over, or left. The preview does not come back. */
   function stopPreview() {
     previewed.current = true;
-    if (!previewing && run.current) return;
+    if (!previewing.current && run.current) return;
     runSeq.current++;
-    if (!previewing) return;
-    travel.jump(0);
+    if (!previewing.current) return;
+    previewing.current = false;
+    stopPill();
     setStage("idle");
-    setPreviewing(null);
-    end.set(END[provider]);
+    swing.set(provider === "ollama" ? 1 : 0);
   }
 
   function send(fail: boolean) {
@@ -143,7 +224,7 @@ export default function ChatDemo() {
       const { text, reply } = questions[question];
       book.current = [...book.current, { from: "you", text }, { from: provider, text: reply(provider, book.current) }];
     }
-    void play({ id: ++runSeq.current, failed: fail, history: book.current });
+    void play({ id: ++runSeq.current, failed: fail, history: book.current }, question, provider);
   }
 
   function choose(next: Provider) {
@@ -152,18 +233,46 @@ export default function ChatDemo() {
     setStage("idle");
     setProvider(next);
     setKeeping(book.current.length > 0 && !prefersReducedMotion());
-    if (prefersReducedMotion()) end.jump(END[next]);
-    else end.set(END[next]);
+    const to = next === "ollama" ? 1 : 0;
+    if (prefersReducedMotion()) swing.jump(to);
+    else swing.set(to);
   }
 
-  // The newest question goes to the top of the box, so no line is cut in half.
+  // Where everything is. The wire and the pill are drawn from these.
+  useEffect(() => {
+    const measure = () => {
+      const diagram = diagramRef.current!.getBoundingClientRect();
+      // Panels shrink a little as they are covered. Undo that here.
+      const scale = diagram.width / diagramRef.current!.offsetWidth || 1;
+      const middle = (el: Element, edge = 0.5): Point => {
+        const box = el.getBoundingClientRect();
+        return {
+          x: (box.left + box.width * edge - diagram.left) / scale,
+          y: (box.top + box.height / 2 - diagram.top) / scale,
+        };
+      };
+      setPlaces({
+        slot: middle(slotRef.current!),
+        exit: middle(slotRef.current!, 1),
+        history: middle(historyRef.current!),
+        models: { gemini: middle(modelRefs.current.gemini!, 0.04), ollama: middle(modelRefs.current.ollama!, 0.04) },
+      });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(diagramRef.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  useLayoutEffect(() => {
+    pillHalf.current = pillRef.current!.offsetWidth / 2;
+  }, [carried, places]);
+
+  // The newest message stays at the bottom. Lines share one height, so none is cut.
   useEffect(() => {
     const log = logRef.current;
-    const newest = log?.children[history.length - 2] as HTMLElement | undefined;
-    if (log && newest) log.scrollTop = newest.offsetTop - 12;
-  }, [history]);
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [history, places]);
 
-  // While the wire swings, the history lights up: it is the part that stays.
   useEffect(() => {
     if (!keeping) return;
     const timer = setTimeout(() => setKeeping(false), ms.travel);
@@ -171,73 +280,125 @@ export default function ChatDemo() {
   }, [keeping]);
 
   // Animations play only on screen: leaving mid-run shows the result.
+  // The preview starts when all of the diagram is in view, and only once.
+  const onScreen = useRef({ preview, stopPreview, finishCurrent });
   useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) finishCurrent();
-    });
-    observer.observe(diagramRef.current!);
-    return () => observer.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- finishCurrent only uses refs and setters
-  }, []);
-
-  // The preview starts when most of the diagram is in view, and only once.
-  const previewControls = useRef({ preview, stopPreview });
-  useEffect(() => {
-    previewControls.current = { preview, stopPreview };
+    onScreen.current = { preview, stopPreview, finishCurrent };
   });
+  const measured = places !== null;
   useEffect(() => {
+    if (!measured) return;
     let seen = false;
     const observer = new IntersectionObserver(
       ([entry]) => {
         const visible = entry.intersectionRatio >= 0.9;
-        if (visible && !seen) void previewControls.current.preview();
-        if (!visible && seen) previewControls.current.stopPreview();
+        if (visible && !seen) void onScreen.current.preview();
+        if (!visible && seen) onScreen.current.stopPreview();
+        if (!entry.isIntersecting) onScreen.current.finishCurrent();
         seen = visible;
       },
-      { threshold: 0.9 },
+      { threshold: [0, 0.9] },
     );
     observer.observe(diagramRef.current!);
     return () => observer.disconnect();
-  }, []);
+  }, [measured]);
 
-  const slips = ["System prompt", "History", "Your question"];
+  const part = "flex items-center justify-between gap-3 rounded-[4px] border-2 px-3 transition-colors lg:px-5";
+  const partTone = (on: boolean) => (on ? "border-ink bg-ink text-paper" : "border-muted bg-panel text-ink");
+  const box =
+    "flex items-center px-4 font-heading text-xl font-semibold tracking-[-0.02em] sm:px-8 sm:text-3xl lg:px-10 lg:text-4xl";
 
   return (
-    <div className="grid gap-x-12 gap-y-2 sm:gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div ref={controlsRef} onPointerDownCapture={stopPreview} onFocusCapture={stopPreview} onKeyDownCapture={stopPreview}>
-        <p className="font-mono text-muted">Simulation, no real AI call</p>
+    <div
+      ref={sceneRef}
+      onPointerDownCapture={stopPreview}
+      onFocusCapture={stopPreview}
+      onKeyDownCapture={stopPreview}
+      className="relative isolate [--unit:1.5rem] lg:text-lg lg:[--unit:1.375rem]"
+    >
+      <div className="flex flex-wrap justify-between gap-x-6 text-base text-muted">
+        <p className="font-mono">Simulation, no real AI call</p>
+        <h3 className="font-normal max-sm:sr-only">
+          <span className="font-mono">History: {history.length} messages</span>
+        </h3>
+      </div>
 
-        <fieldset className="mt-2 sm:mt-4">
-          <legend className="font-medium">Pick a question</legend>
-          <div className="mt-1">
-            {questions.map(({ text }, i) => (
-              <label key={text} className="flex min-h-11 cursor-pointer items-center gap-3 border-b border-line">
-                <input
-                  type="radio"
-                  name={`${name}-question`}
-                  checked={question === i}
-                  onChange={() => setQuestion(i)}
-                  className="h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-full border border-muted transition-[border-width] checked:border-[5px] checked:border-ink focus-visible:rounded-full"
-                />
-                {text}
-              </label>
-            ))}
+      {/* The conversation. Every line is one or two units high, and so is the box. */}
+      <div
+        ref={logRef}
+        role="log"
+        aria-label="Chat history"
+        tabIndex={0}
+        className="mt-1 flex h-[calc(var(--unit)*7)] flex-col overflow-y-auto sm:h-[calc(var(--unit)*8)] lg:mt-3 lg:h-[calc(var(--unit)*10)] short:mt-1 short:h-[calc(var(--unit)*8)]"
+      >
+        {history.length === 0 && (
+          <p className="mt-auto font-heading text-xl/(--unit) font-semibold tracking-[-0.02em] text-muted sm:text-[1.75rem]/[calc(var(--unit)*2)] lg:text-4xl/[calc(var(--unit)*2)]">
+            Pick a question and press Send.
+          </p>
+        )}
+        {history.map((message, i) => (
+          <m.div
+            key={i}
+            className="first:mt-auto"
+            initial={{ opacity: 0, y: i === last ? 24 : 0 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: s(ms.settle), ease: ease.move }}
+          >
+            <p
+              className={
+                i === last
+                  ? "font-heading text-xl/(--unit) font-semibold tracking-[-0.02em] sm:text-[1.75rem]/[calc(var(--unit)*2)] lg:text-4xl/[calc(var(--unit)*2)]"
+                  : "text-sm/(--unit) sm:text-base/(--unit)"
+              }
+            >
+              <span
+                className={`font-mono font-normal tracking-normal text-muted ${i === last ? "block text-sm/(--unit) sm:text-base/(--unit)" : "mr-3 leading-0"}`}
+              >
+                {label(message.from)}{" "}
+              </span>
+              {message.text}
+            </p>
+          </m.div>
+        ))}
+      </div>
+
+      {/* The path. The models on the right are the switch. */}
+      <div
+        ref={diagramRef}
+        data-diagram
+        className="relative mt-3 grid h-28 grid-cols-[minmax(0,10fr)_minmax(0,9fr)] gap-x-[14%] [--gap:0.5rem] sm:h-44 sm:[--gap:0.75rem] lg:mt-5 lg:h-56 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-x-[20%] lg:[--gap:1rem] short:mt-4 short:h-48"
+      >
+        <svg aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full overflow-visible">
+          <m.path
+            d={wire}
+            fill="none"
+            stroke="var(--ink)"
+            strokeDasharray={stage === "failed" ? "12 12" : undefined}
+            className="[stroke-width:6] lg:[stroke-width:10]"
+          />
+        </svg>
+
+        {/* All three parts travel as one message. */}
+        <div aria-hidden="true" className="grid gap-1.5 lg:gap-2">
+          <div className={`${part} ${partTone(joined)}`}>System prompt</div>
+          <div ref={historyRef} className={`${part} ${partTone(joined || keeping)}`}>
+            History<span className="font-mono">{history.length}</span>
           </div>
-        </fieldset>
+          <div ref={slotRef} className={`${part} ${stage === "thinking" ? partTone(true) : "border-dashed border-muted bg-panel text-ink"}`}>
+            <span className={stage === "join" || stage === "out" ? "invisible" : ""}>Your question</span>
+          </div>
+        </div>
 
-        <fieldset className="mt-3 sm:mt-5">
-          <legend className="font-medium max-sm:sr-only">Model</legend>
-          <div className="relative grid grid-cols-2 sm:mt-2 sm:inline-grid rounded-[4px] border border-ink">
-            <span
-              aria-hidden="true"
-              className={`absolute inset-y-0 left-0 w-1/2 bg-ink transition-transform ${provider === "ollama" ? "translate-x-full" : ""}`}
-            />
+        <fieldset className="relative min-w-0">
+          <legend className="sr-only">Model</legend>
+          <div className="grid h-full grid-rows-2 gap-(--gap)">
             {providers.map((id) => (
               <label
                 key={id}
-                className={`relative flex min-h-11 cursor-pointer items-center justify-center px-6 font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ink ${
-                  provider === id ? "text-paper" : "text-ink"
-                }`}
+                ref={(el) => {
+                  modelRefs.current[id] = el;
+                }}
+                className={`relative cursor-pointer rounded-[4px] border-2 border-muted bg-panel transition-colors hover:border-ink has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ink ${box}`}
               >
                 <input
                   type="radio"
@@ -250,129 +411,84 @@ export default function ChatDemo() {
               </label>
             ))}
           </div>
+          <m.div
+            aria-hidden="true"
+            data-fill
+            style={{ clipPath: fill }}
+            className="pointer-events-none absolute inset-0 grid grid-rows-2 gap-(--gap) bg-ink text-paper"
+          >
+            {providers.map((id) => (
+              <div key={id} className={`justify-between border-2 border-transparent ${box}`}>
+                {providerName[id]}
+                {provider === id && stage === "failed" && <span>✕</span>}
+                {provider === id && stage === "thinking" && (
+                  <span className="h-[0.7em] w-[0.3em] animate-pulse bg-paper [animation-duration:600ms]" />
+                )}
+              </div>
+            ))}
+          </m.div>
         </fieldset>
 
-        <div className="mt-2 flex flex-wrap gap-2 sm:mt-6 max-sm:*:grow">
-          <button type="button" onClick={() => send(false)} className={buttonStyles.primary}>
+        {/* The question itself, on its way. */}
+        <m.div
+          aria-hidden="true"
+          data-pill
+          style={{ x: pillX, y: pillY, scale: pillScale, opacity: pillOpacity }}
+          className={`pointer-events-none absolute left-0 top-0 z-10 h-0 w-0 ${moving ? "" : "invisible"}`}
+        >
+          <div ref={pillRef} className="absolute grid w-max -translate-x-1/2 -translate-y-1/2">
+            {[2, 1].map((sheet) => (
+              <span
+                key={sheet}
+                className={`rounded-full border-2 border-ink bg-panel transition-transform [grid-area:1/1] ${
+                  stage === "join" || stage === "out" ? (sheet === 2 ? "-translate-y-3" : "-translate-y-1.5") : ""
+                }`}
+              />
+            ))}
+            <span className="relative flex h-9 items-center rounded-full bg-ink px-4 text-sm font-medium text-paper ring-4 ring-panel [grid-area:1/1] sm:text-base lg:h-14 lg:px-7 lg:text-lg">
+              {carried}
+            </span>
+          </div>
+        </m.div>
+      </div>
+
+      {/* The questions, and the two ways to send one. */}
+      <div className="mt-3 flex flex-wrap gap-2 lg:mt-6 short:mt-4">
+        <fieldset className="contents">
+          <legend className="sr-only">Pick a question</legend>
+          {questions.map(({ text }, i) => (
+            <label
+              key={text}
+              ref={(el) => {
+                questionRefs.current[i] = el;
+              }}
+              className={`relative flex min-h-11 cursor-pointer items-center rounded-full border-2 px-5 font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-ink max-sm:w-full lg:min-h-14 lg:px-6 ${
+                question === i ? "border-ink bg-ink text-paper" : "border-muted hover:border-ink"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`${name}-question`}
+                checked={question === i}
+                onChange={() => setQuestion(i)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              {text}
+            </label>
+          ))}
+        </fieldset>
+        <div className="flex gap-2 max-sm:w-full max-sm:*:grow lg:ml-auto">
+          <button type="button" onClick={() => send(false)} className={`${buttonStyles.primary} lg:min-h-14 lg:text-lg`}>
             Send
           </button>
-          <button type="button" onClick={() => send(true)} className={buttonStyles.secondary}>
+          <button type="button" onClick={() => send(true)} className={`${buttonStyles.secondary} lg:min-h-14 lg:text-lg`}>
             Fail this call
           </button>
         </div>
-        <p role="status" className="mt-2 min-h-12 leading-6 sm:mt-4">
-          {status}
-        </p>
       </div>
-
-      <div>
-        {/* The message on its way. The history below says the same thing in text. */}
-        <div
-          ref={diagramRef}
-          aria-hidden="true"
-          className="grid h-24 grid-cols-[auto_minmax(3rem,1fr)_auto] sm:h-40 lg:h-56"
-        >
-          {/* The bracket: all three parts travel as one message. */}
-          <div className="grid gap-1.5 border-r-2 border-ink pr-2 sm:gap-2 lg:gap-3 lg:pr-3">
-            {slips.map((slip, i) => (
-              <div
-                key={slip}
-                className={`flex items-center justify-between gap-3 rounded-[4px] border px-2.5 transition-colors lg:min-w-48 lg:px-5 ${
-                  lit > i || (keeping && i === 1) ? "border-ink bg-ink text-paper" : "border-muted text-ink"
-                }`}
-              >
-                {slip}
-                {i === 1 && <span className="font-mono">{history.length}</span>}
-              </div>
-            ))}
-          </div>
-
-          <div className="relative">
-            <svg viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible">
-              <m.path
-                d={wire}
-                fill="none"
-                stroke="var(--ink)"
-                strokeWidth="3"
-                strokeDasharray={stage === "failed" ? "3 9" : undefined}
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            <m.div style={{ x: packetX, y: packetY }} className="absolute inset-0">
-              <span
-                className={`absolute -left-4 -top-4 flex h-8 w-8 flex-col items-center justify-center gap-1 lg:-left-7 lg:-top-7 lg:h-14 lg:w-14 lg:gap-1.5 rounded-[4px] border-2 border-ink transition-opacity ${
-                  packet ? "opacity-100" : "opacity-0"
-                } ${stage === "back" ? "bg-ink" : "bg-panel"}`}
-              >
-                {stage === "back" ? (
-                  <span className="h-0.5 w-4 bg-paper lg:w-7" />
-                ) : (
-                  slips.map((slip) => <span key={slip} className="h-0.5 w-4 bg-ink lg:w-7" />)
-                )}
-              </span>
-            </m.div>
-          </div>
-
-          <div className="grid gap-2 sm:gap-4">
-            {providers.map((id) => {
-              const chosen = pointsAt === id;
-              const busy = chosen && stage === "thinking";
-              return (
-                <div
-                  key={id}
-                  className={`flex min-w-24 items-center justify-center gap-2 rounded-[4px] px-4 transition-colors sm:min-w-44 ${
-                    busy
-                      ? "border-2 border-ink bg-ink text-paper"
-                      : chosen
-                        ? `border-2 border-ink ${stage === "failed" ? "border-dashed" : ""}`
-                        : "border border-line text-muted"
-                  }`}
-                >
-                  {providerName[id]}
-                  {chosen && stage === "failed" && <span>✕</span>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Small screens: the newest reply sits right under the animation. */}
-        <div
-          ref={latestRef}
-          aria-hidden={history.length > 0}
-          className="mt-3 min-h-30 leading-6 sm:mt-4 lg:hidden"
-        >
-          {latest && latest.from !== "you" ? (
-            <m.div key={history.length} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <p className="font-mono text-muted">{providerName[latest.from]} · Prepared reply</p>
-              <p>{latest.text}</p>
-            </m.div>
-          ) : (
-            <p className="text-muted">Pick a question and press Send.</p>
-          )}
-        </div>
-
-        <h3 className="mt-6 border-b border-ink pb-2 text-base font-semibold">
-          History: {history.length} messages
-        </h3>
-        <div
-          ref={logRef}
-          role="log"
-          aria-label="Chat history"
-          tabIndex={0}
-          className="relative h-48 overflow-y-auto py-3 leading-6"
-        >
-          {history.length === 0 && <p className="text-muted max-lg:hidden">Pick a question and press Send.</p>}
-          {history.map((message, i) => (
-            <m.div key={i} className="pb-3 last:min-h-40" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-              <p className="font-mono text-muted">
-                {message.from === "you" ? "You" : `${providerName[message.from]} · Prepared reply`}
-              </p>
-              <p>{message.text}</p>
-            </m.div>
-          ))}
-        </div>
-      </div>
+      <p role="status" className="mt-2 min-h-12 leading-6 sm:min-h-6 lg:mt-3 lg:min-h-7 lg:leading-7">
+        {status}
+      </p>
     </div>
   );
 }
