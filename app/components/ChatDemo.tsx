@@ -35,11 +35,15 @@ export default function ChatDemo() {
   const [stage, setStage] = useState<Stage>("idle");
   const [lit, setLit] = useState(0);
   const [keeping, setKeeping] = useState(false);
+  /** Which model the diagram points at during the preview. */
+  const [previewing, setPreviewing] = useState<Provider | null>(null);
 
   const book = useRef<Message[]>([]);
   const run = useRef<Run | null>(null);
   const runSeq = useRef(0);
-  const statusRef = useRef<HTMLParagraphElement>(null);
+  const previewed = useRef(false);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const latestRef = useRef<HTMLDivElement>(null);
   const diagramRef = useRef<HTMLDivElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -50,6 +54,8 @@ export default function ChatDemo() {
   const packetY = useTransform(() => `${(alongY(travel.get(), end.get()) / HEIGHT) * 100}%`);
 
   const status = stage === "failed" ? failure[provider] : sharedHistoryNote(provider, history);
+  const pointsAt = previewing ?? provider;
+  const latest = history[history.length - 1];
   const packet = stage === "out" || stage === "back";
 
   /** Snap the current run to its end state. */
@@ -67,7 +73,7 @@ export default function ChatDemo() {
     run.current = next;
     const alive = () => run.current?.id === next.id;
     if (prefersReducedMotion()) return finishCurrent();
-    revealOnSmallScreens(statusRef.current!, diagramRef.current!);
+    revealOnSmallScreens(controlsRef.current!, latestRef.current!);
 
     travel.jump(0);
     setStage("gather");
@@ -90,7 +96,48 @@ export default function ChatDemo() {
     finishCurrent();
   }
 
+  /**
+   * One quiet look at what the panel does: a message goes to Gemini, then the
+   * wire swings to Ollama and back. It adds nothing to the history.
+   */
+  async function preview() {
+    if (previewed.current || prefersReducedMotion()) return;
+    previewed.current = true;
+    const id = ++runSeq.current;
+    const alive = () => runSeq.current === id;
+    await wait(ms.settle);
+    if (!alive()) return;
+    setPreviewing("gemini");
+    setStage("out");
+    await animate(travel, 1, { duration: s(ms.travel), ease: ease.move });
+    if (!alive()) return;
+    setStage("idle");
+    for (const next of ["ollama", "gemini"] as const) {
+      await wait(ms.settle);
+      if (!alive()) return;
+      setPreviewing(next);
+      end.set(END[next]);
+      await wait(ms.travel);
+      if (!alive()) return;
+    }
+    travel.jump(0);
+    setPreviewing(null);
+  }
+
+  /** The visitor has taken over, or left. The preview does not come back. */
+  function stopPreview() {
+    previewed.current = true;
+    if (!previewing && run.current) return;
+    runSeq.current++;
+    if (!previewing) return;
+    travel.jump(0);
+    setStage("idle");
+    setPreviewing(null);
+    end.set(END[provider]);
+  }
+
   function send(fail: boolean) {
+    stopPreview();
     finishCurrent();
     if (!fail) {
       const { text, reply } = questions[question];
@@ -100,6 +147,7 @@ export default function ChatDemo() {
   }
 
   function choose(next: Provider) {
+    stopPreview();
     finishCurrent();
     setStage("idle");
     setProvider(next);
@@ -132,14 +180,34 @@ export default function ChatDemo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- finishCurrent only uses refs and setters
   }, []);
 
+  // The preview starts when most of the diagram is in view, and only once.
+  const previewControls = useRef({ preview, stopPreview });
+  useEffect(() => {
+    previewControls.current = { preview, stopPreview };
+  });
+  useEffect(() => {
+    let seen = false;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const visible = entry.intersectionRatio >= 0.9;
+        if (visible && !seen) void previewControls.current.preview();
+        if (!visible && seen) previewControls.current.stopPreview();
+        seen = visible;
+      },
+      { threshold: 0.9 },
+    );
+    observer.observe(diagramRef.current!);
+    return () => observer.disconnect();
+  }, []);
+
   const slips = ["System prompt", "History", "Your question"];
 
   return (
-    <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div>
+    <div className="grid gap-x-12 gap-y-2 sm:gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div ref={controlsRef} onPointerDownCapture={stopPreview} onFocusCapture={stopPreview} onKeyDownCapture={stopPreview}>
         <p className="font-mono text-muted">Simulation, no real AI call</p>
 
-        <fieldset className="mt-4">
+        <fieldset className="mt-2 sm:mt-4">
           <legend className="font-medium">Pick a question</legend>
           <div className="mt-1">
             {questions.map(({ text }, i) => (
@@ -157,9 +225,9 @@ export default function ChatDemo() {
           </div>
         </fieldset>
 
-        <fieldset className="mt-5">
-          <legend className="font-medium">Model</legend>
-          <div className="relative mt-2 inline-grid grid-cols-2 rounded-[4px] border border-ink">
+        <fieldset className="mt-3 sm:mt-5">
+          <legend className="font-medium max-sm:sr-only">Model</legend>
+          <div className="relative grid grid-cols-2 sm:mt-2 sm:inline-grid rounded-[4px] border border-ink">
             <span
               aria-hidden="true"
               className={`absolute inset-y-0 left-0 w-1/2 bg-ink transition-transform ${provider === "ollama" ? "translate-x-full" : ""}`}
@@ -184,7 +252,7 @@ export default function ChatDemo() {
           </div>
         </fieldset>
 
-        <div className="mt-6 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-2 sm:mt-6 max-sm:*:grow">
           <button type="button" onClick={() => send(false)} className={buttonStyles.primary}>
             Send
           </button>
@@ -192,7 +260,7 @@ export default function ChatDemo() {
             Fail this call
           </button>
         </div>
-        <p ref={statusRef} role="status" className="mt-4 min-h-12 leading-6">
+        <p role="status" className="mt-2 min-h-12 leading-6 sm:mt-4">
           {status}
         </p>
       </div>
@@ -202,10 +270,10 @@ export default function ChatDemo() {
         <div
           ref={diagramRef}
           aria-hidden="true"
-          className="grid h-40 grid-cols-[auto_minmax(3rem,1fr)_auto] lg:h-56"
+          className="grid h-24 grid-cols-[auto_minmax(3rem,1fr)_auto] sm:h-40 lg:h-56"
         >
           {/* The bracket: all three parts travel as one message. */}
-          <div className="grid gap-2 border-r-2 border-ink pr-2 lg:gap-3 lg:pr-3">
+          <div className="grid gap-1.5 border-r-2 border-ink pr-2 sm:gap-2 lg:gap-3 lg:pr-3">
             {slips.map((slip, i) => (
               <div
                 key={slip}
@@ -232,22 +300,22 @@ export default function ChatDemo() {
             </svg>
             <m.div style={{ x: packetX, y: packetY }} className="absolute inset-0">
               <span
-                className={`absolute -left-5 -top-5 flex h-10 w-10 flex-col items-center justify-center gap-1 lg:-left-7 lg:-top-7 lg:h-14 lg:w-14 lg:gap-1.5 rounded-[4px] border-2 border-ink transition-opacity ${
+                className={`absolute -left-4 -top-4 flex h-8 w-8 flex-col items-center justify-center gap-1 lg:-left-7 lg:-top-7 lg:h-14 lg:w-14 lg:gap-1.5 rounded-[4px] border-2 border-ink transition-opacity ${
                   packet ? "opacity-100" : "opacity-0"
                 } ${stage === "back" ? "bg-ink" : "bg-panel"}`}
               >
                 {stage === "back" ? (
-                  <span className="h-0.5 w-5 bg-paper lg:w-7" />
+                  <span className="h-0.5 w-4 bg-paper lg:w-7" />
                 ) : (
-                  slips.map((slip) => <span key={slip} className="h-0.5 w-5 bg-ink lg:w-7" />)
+                  slips.map((slip) => <span key={slip} className="h-0.5 w-4 bg-ink lg:w-7" />)
                 )}
               </span>
             </m.div>
           </div>
 
-          <div className="grid gap-4">
+          <div className="grid gap-2 sm:gap-4">
             {providers.map((id) => {
-              const chosen = provider === id;
+              const chosen = pointsAt === id;
               const busy = chosen && stage === "thinking";
               return (
                 <div
@@ -268,6 +336,22 @@ export default function ChatDemo() {
           </div>
         </div>
 
+        {/* Small screens: the newest reply sits right under the animation. */}
+        <div
+          ref={latestRef}
+          aria-hidden={history.length > 0}
+          className="mt-3 min-h-30 leading-6 sm:mt-4 lg:hidden"
+        >
+          {latest && latest.from !== "you" ? (
+            <m.div key={history.length} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+              <p className="font-mono text-muted">{providerName[latest.from]} · Prepared reply</p>
+              <p>{latest.text}</p>
+            </m.div>
+          ) : (
+            <p className="text-muted">Pick a question and press Send.</p>
+          )}
+        </div>
+
         <h3 className="mt-6 border-b border-ink pb-2 text-base font-semibold">
           History: {history.length} messages
         </h3>
@@ -278,7 +362,7 @@ export default function ChatDemo() {
           tabIndex={0}
           className="relative h-48 overflow-y-auto py-3 leading-6"
         >
-          {history.length === 0 && <p className="text-muted">Pick a question and press Send.</p>}
+          {history.length === 0 && <p className="text-muted max-lg:hidden">Pick a question and press Send.</p>}
           {history.map((message, i) => (
             <m.div key={i} className="pb-3 last:min-h-40" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <p className="font-mono text-muted">

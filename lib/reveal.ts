@@ -9,8 +9,10 @@ export function revealOnSmallScreens(first: HTMLElement, last: HTMLElement) {
   const top = first.getBoundingClientRect().top;
   const bottom = last.getBoundingClientRect().bottom;
   const margin = 12;
-  // Keep clear of the sticky header, using the same space as anchor links.
-  const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || margin;
+  // Keep clear of the header where it is sticky. On phones it scrolls away.
+  const header = document.querySelector("header");
+  const sticky = header && getComputedStyle(header).position === "sticky";
+  const clear = margin + (sticky ? header.offsetHeight : 0);
   if (top >= clear && bottom <= window.innerHeight - margin) return;
   const fits = bottom - top + clear + margin <= window.innerHeight;
   const below = bottom > window.innerHeight - margin;
