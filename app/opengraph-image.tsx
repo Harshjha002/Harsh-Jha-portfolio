@@ -20,13 +20,13 @@ export default function OpengraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#FFFFFF",
-          color: "#0A0A0A",
+          background: "#0C0B0B",
+          color: "#F2EDE6",
           padding: "64px 72px",
         }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 26, color: "#595959", letterSpacing: 2 }}>
+          <div style={{ display: "flex", fontSize: 26, color: "#A39C93", letterSpacing: 2 }}>
             {`${profile.name.toUpperCase()} · ${profile.role.toUpperCase()}`}
           </div>
           <div style={{ display: "flex", marginTop: 28, fontSize: 72, fontWeight: 700, lineHeight: 1.05, maxWidth: 980 }}>
@@ -34,7 +34,7 @@ export default function OpengraphImage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", borderTop: "3px solid #0A0A0A" }}>
+        <div style={{ display: "flex", flexDirection: "column", borderTop: "3px solid #F2EDE6" }}>
           {rows.map(([type, account, amount]) => (
             <div
               key={type}
@@ -43,15 +43,15 @@ export default function OpengraphImage() {
                 justifyContent: "space-between",
                 fontSize: 28,
                 padding: "14px 0",
-                borderBottom: "1px solid #D9D9D9",
+                borderBottom: "1px solid #2B2826",
               }}
             >
               <span style={{ width: 260 }}>{account}</span>
-              <span style={{ width: 200, color: "#0A0A0A" }}>{type}</span>
+              <span style={{ width: 200, color: "#F2EDE6" }}>{type}</span>
               <span>{amount}</span>
             </div>
           ))}
-          <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "#0A0A0A" }}>
+          <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "#F2EDE6" }}>
             Balanced: debits equal credits
           </div>
         </div>

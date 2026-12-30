@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { cssEase, ms } from "@/lib/motion";
 import { profile } from "@/lib/profile";
 import SideProvider from "./components/SideProvider";
 import "./globals.css";
@@ -50,7 +51,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#0c0b0b",
 };
 
 export default function RootLayout({
@@ -62,6 +63,7 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${plexMono.variable}`}
+      style={{ "--quick": `${ms.quick}ms`, "--ease-move": cssEase.move } as React.CSSProperties}
     >
       <body>
         <SideProvider>{children}</SideProvider>

@@ -13,8 +13,8 @@ const ratio = (a, b) => {
 };
 
 const themes = {
-  seen:  { paper: "#FFFFFF", ink: "#0A0A0A", muted: "#595959" },
-  other: { paper: "#0A0A0A", ink: "#FFFFFF", muted: "#A6A6A6" },
+  seen:  { paper: "#0C0B0B", panel: "#141211", ink: "#F2EDE6", muted: "#A39C93", stop: "#8E1320", onStop: "#FFFFFF" },
+  other: { paper: "#8E1320", panel: "#8E1320", ink: "#FFFFFF", muted: "#F0C9CD", stop: "#FFFFFF", onStop: "#8E1320" },
 };
 
 let failed = false;
@@ -22,6 +22,9 @@ for (const [name, t] of Object.entries(themes)) {
   const pairs = [
     ["ink on paper", t.ink, t.paper],
     ["muted on paper", t.muted, t.paper],
+    ["ink on panel", t.ink, t.panel],
+    ["muted on panel", t.muted, t.panel],
+    ["blocked step", t.onStop, t.stop],
     ["paper on ink (buttons)", t.paper, t.ink],
   ];
   for (const [label, fg, bg] of pairs) {

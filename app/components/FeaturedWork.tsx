@@ -28,7 +28,7 @@ export default function FeaturedWork() {
             <ul className="space-y-2">
               {study.result.map((line) => (
                 <li key={line} className="flex gap-3">
-                  <span aria-hidden="true" className="font-mono text-accent">
+                  <span aria-hidden="true" className="font-mono text-ink">
                     ✓
                   </span>
                   <span>{line}</span>

@@ -3,6 +3,7 @@
 import { domAnimation, LazyMotion, MotionConfig } from "motion/react";
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { cssEase, ease, ms, prefersReducedMotion, s } from "@/lib/motion";
 
 export type Side = "seen" | "other";
 export type Hidden = "hero" | "work" | "ai" | "contact";
@@ -39,10 +40,15 @@ export default function SideProvider({ children }: { children: ReactNode }) {
       const apply = () => {
         root.dataset.side = next;
         flushSync(() => setSide(next));
+        // Match the browser bar to the page.
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute("content", getComputedStyle(root).getPropertyValue("--paper").trim());
+        // The whole page shows its hidden side, so the headline has been seen too.
+        if (next === "other") markFound("hero");
       };
 
-      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (still || !document.startViewTransition) {
+      if (prefersReducedMotion() || !document.startViewTransition) {
         apply();
         return;
       }
@@ -53,13 +59,13 @@ export default function SideProvider({ children }: { children: ReactNode }) {
         .ready.then(() => {
           root.animate(
             { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-            { duration: 900, easing: "cubic-bezier(.7,0,.15,1)", pseudoElement: "::view-transition-new(root)" },
+            { duration: ms.page, easing: cssEase.turn, pseudoElement: "::view-transition-new(root)" },
           );
         })
         // A second press skips the running transition. The new side is already applied.
         .catch(() => {});
     },
-    [side],
+    [side, markFound],
   );
 
   const value = useMemo(() => ({ side, found, markFound, switchSide }), [side, found, markFound, switchSide]);
@@ -67,7 +73,7 @@ export default function SideProvider({ children }: { children: ReactNode }) {
   return (
     <SideContext.Provider value={value}>
       <LazyMotion features={domAnimation} strict>
-        <MotionConfig reducedMotion="user">{children}</MotionConfig>
+        <MotionConfig reducedMotion="user" transition={{ duration: s(ms.quick), ease: ease.move }}>{children}</MotionConfig>
       </LazyMotion>
     </SideContext.Provider>
   );

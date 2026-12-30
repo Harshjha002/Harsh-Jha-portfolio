@@ -4,7 +4,7 @@ import { Container, ExternalLink, LedgerRow, SectionHeading, sectionSpacing } fr
 
 export default function Contact() {
   const { contact, links } = profile;
-  const linkStyle = "underline decoration-line decoration-1 underline-offset-4 hover:decoration-accent";
+  const linkStyle = "underline decoration-line decoration-1 underline-offset-4 hover:decoration-ink";
 
   return (
     <section id="contact" aria-labelledby="contact-heading" className={sectionSpacing}>

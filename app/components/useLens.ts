@@ -2,9 +2,7 @@
 
 import { useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { useMemo } from "react";
-
-const FOLLOW = { stiffness: 420, damping: 38, mass: 0.7 };
-const OPEN = { stiffness: 170, damping: 24, mass: 0.8 };
+import { spring } from "@/lib/motion";
 
 /** A round window that follows a point on springs. Returns a clip-path and its controls. */
 export function useLens() {
@@ -12,9 +10,9 @@ export function useLens() {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const radius = useMotionValue(0);
-  const smoothX = useSpring(x, FOLLOW);
-  const smoothY = useSpring(y, FOLLOW);
-  const smoothRadius = useSpring(radius, OPEN);
+  const smoothX = useSpring(x, spring.follow);
+  const smoothY = useSpring(y, spring.follow);
+  const smoothRadius = useSpring(radius, spring.open);
   const safeRadius = useTransform(smoothRadius, (r) => Math.max(0, r));
   const clipPath = useMotionTemplate`circle(${safeRadius}px at ${smoothX}px ${smoothY}px)`;
 

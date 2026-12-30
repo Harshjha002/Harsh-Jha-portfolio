@@ -26,10 +26,10 @@ export type LearningTrack = {
 
 export const profile = {
   name: "Harsh Jha",
-  role: "Python Full Stack Developer",
+  role: "Full Stack AI Engineer",
   siteUrl: "https://harsh-jha-theta.vercel.app",
   description:
-    "Harsh Jha is a Python full stack developer (FastAPI, React, PostgreSQL) who builds software where money must be correct, including a double-entry ledger in Node.js, and is now adding AI to that work.",
+    "Full stack AI engineer working with Python, FastAPI, React and PostgreSQL, and building with Gemini and local models through Ollama.",
 
   hero: {
     heading: "I build software where the numbers have to be right.",
@@ -37,20 +37,20 @@ export const profile = {
   },
 
   /**
-   * The site has two sides: what people see, and the other me.
+   * The site has two sides: the full stack developer, and the hidden AI builder.
    * Hovering a line shows the second version. \n marks a line break.
    */
   twoSides: {
     hero: {
       seen: "I build\nsoftware where\nthe numbers\nhave to be right.",
-      other: "I break\nsoftware until\nthe numbers\nhave to be right.",
-      changed: ["break", "until"],
-      otherText:
-        "Send it twice. Send five at once. If the balance still holds, it ships.",
+      other: "I build\nwith AI where\nthe numbers\nhave to be right.",
+      /** The part of "other" that differs. It gets an underline. */
+      changed: "with AI",
+      otherText: "Python, Gemini and local models through Ollama. Learning RAG, LangChain and LangGraph next.",
     },
     work: { seen: "Every transfer balances.", other: "I sent it twice. It moved once." },
-    ai: { seen: "Now building with AI", other: "Still learning. Still breaking it." },
-    contact: { seen: "Open to interesting conversations.", other: "Bring me something that breaks." },
+    ai: { seen: "One chat. Two models.", other: "Gemini in the cloud. Ollama on my laptop." },
+    contact: { seen: "Open to interesting conversations.", other: "Bring me a hard problem." },
     allFound: "You found all four. You look closely. I like that.",
   },
 

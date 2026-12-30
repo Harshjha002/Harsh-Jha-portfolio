@@ -24,7 +24,7 @@ export default function Header() {
             <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
               {navLinks.map((link) => (
                 <li key={link.href}>
-                  <a href={link.href} className="inline-block py-2 hover:text-accent">
+                  <a href={link.href} className="inline-block py-2 hover:text-ink">
                     {link.label}
                   </a>
                 </li>

@@ -17,7 +17,7 @@ export default function SideSwitch() {
     >
       <span
         aria-hidden="true"
-        className={`block h-5 w-5 overflow-hidden rounded-full border-2 border-ink transition-transform duration-500 group-hover:rotate-180 ${side === "other" ? "rotate-180" : ""}`}
+        className={`block h-5 w-5 overflow-hidden rounded-full border-2 border-ink transition-transform group-hover:rotate-180 ${side === "other" ? "rotate-180" : ""}`}
       >
         <span className="block h-full w-1/2 bg-ink" />
       </span>

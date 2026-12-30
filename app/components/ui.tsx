@@ -30,7 +30,7 @@ export function SectionHeading({
     <header className="border-t-2 border-ink pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">
-          <span className="text-accent">{number}</span>
+          <span className="text-ink">{number}</span>
           <span aria-hidden="true"> · </span>
           {label}
         </p>
@@ -60,10 +60,10 @@ export function LedgerRow({ label, children }: { label: ReactNode; children: Rea
 }
 
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center rounded-[4px] px-5 text-[0.95rem] font-medium transition-colors";
+  "inline-flex min-h-11 items-center justify-center rounded-[4px] px-5 text-base font-medium transition-colors";
 
 export const buttonStyles = {
-  primary: `${buttonBase} bg-accent text-on-accent hover:opacity-90`,
+  primary: `${buttonBase} bg-ink text-paper hover:opacity-90`,
   secondary: `${buttonBase} border border-ink text-ink hover:bg-ink hover:text-paper`,
 };
 
@@ -74,7 +74,7 @@ export function ExternalLink({ href, children }: { href: string; children: React
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="underline decoration-line decoration-1 underline-offset-4 hover:decoration-accent"
+      className="underline decoration-line decoration-1 underline-offset-4 hover:decoration-ink"
     >
       {children}
       <span aria-hidden="true"> ↗</span>

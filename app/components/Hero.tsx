@@ -7,29 +7,30 @@ import { useSide, type Side } from "./SideProvider";
 import { buttonStyles, ExternalLink } from "./ui";
 import { useLens } from "./useLens";
 
-const lensRadius = (width: number) => Math.min(250, Math.max(96, width * 0.15));
+const lensRadius = (width: number) => Math.min(280, Math.max(110, width * 0.17));
+/** A tap leaves the circle open for a moment, long enough to read. */
+const TAP_OPEN_MS = 1600;
 
 /** The hero for one side. Drawn twice: the page, and the window on top of it. */
 function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
   const { hero, twoSides, links, role, resume } = profile;
   const Heading = copy ? "p" : "h1";
   const other = side === "other";
-  const words = (other ? twoSides.hero.other : twoSides.hero.seen).split(/(\s)/);
-  const changed: readonly string[] = twoSides.hero.changed;
+  const [before, after] = twoSides.hero.other.split(twoSides.hero.changed);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-8 px-5 pb-8 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
       <div>
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">{role}</p>
         <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 font-heading font-semibold">
-          {words.map((word, i) =>
-            other && changed.includes(word) ? (
-              <span key={i} className="underline decoration-[0.06em] underline-offset-[0.1em]">
-                {word}
-              </span>
-            ) : (
-              word
-            ),
+          {other ? (
+            <>
+              {before}
+              <span className="underline decoration-[0.06em] underline-offset-[0.1em]">{twoSides.hero.changed}</span>
+              {after}
+            </>
+          ) : (
+            twoSides.hero.seen
           )}
         </Heading>
       </div>
@@ -65,6 +66,7 @@ export default function Hero() {
   const { clipPath, controls, still } = useLens();
   const section = useRef<HTMLElement>(null);
   const touched = useRef(false);
+  const closing = useRef(0);
 
   // Once, on load: the window passes over the headline by itself to show it is there.
   useEffect(() => {
@@ -73,7 +75,11 @@ export default function Hero() {
     const at = (ms: number, run: (box: DOMRect) => void) =>
       timers.push(
         window.setTimeout(() => {
-          if (!touched.current && section.current) run(section.current.getBoundingClientRect());
+          const box = section.current?.getBoundingClientRect();
+          // Only while the headline is on screen.
+          if (touched.current || !box) return;
+          if (box.bottom > window.innerHeight * 0.4) run(box);
+          else controls.size(0);
         }, ms),
       );
     at(900, (box) => {
@@ -88,6 +94,7 @@ export default function Hero() {
 
   function move(e: PointerEvent<HTMLElement>) {
     touched.current = true;
+    clearTimeout(closing.current);
     const box = e.currentTarget.getBoundingClientRect();
     const px = e.clientX - box.left;
     const py = e.clientY - box.top;
@@ -98,6 +105,11 @@ export default function Hero() {
   }
 
   const close = () => controls.size(0);
+  const closeSoon = () => {
+    clearTimeout(closing.current);
+    closing.current = window.setTimeout(close, TAP_OPEN_MS);
+  };
+  useEffect(() => () => clearTimeout(closing.current), []);
 
   return (
     <section
@@ -105,10 +117,10 @@ export default function Hero() {
       aria-labelledby="hero-heading"
       onPointerMove={move}
       onPointerDown={(e) => e.pointerType !== "mouse" && move(e)}
-      onPointerLeave={close}
-      onPointerUp={(e) => e.pointerType !== "mouse" && close()}
+      onPointerLeave={(e) => (e.pointerType === "mouse" ? close() : closeSoon())}
+      onPointerUp={(e) => e.pointerType !== "mouse" && closeSoon()}
       onPointerCancel={close}
-      className="relative grid min-h-[calc(100svh-4.4rem)] touch-pan-y overflow-hidden"
+      className="relative grid min-h-[calc(100svh-4.5rem)] touch-pan-y overflow-hidden"
     >
       <Face side={side} />
       <m.div aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">

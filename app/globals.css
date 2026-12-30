@@ -1,27 +1,36 @@
 @import "tailwindcss";
 
 /* ── Two sides ─────────────────────────────────────────────
-   White is what people see. Black is the other one.
+   Dark is the full stack developer. Crimson is the hidden side: the AI builder.
    .flip shows the opposite side of whatever the page is on.
    A .flip inside a .flip turns back to the side the page is on.
+   --stop is the one place crimson shows on the dark side: a blocked retry.
    Contrast is checked by scripts/check-contrast.mjs. */
 :root,
 [data-side="other"] .flip,
 .flip .flip {
-  --paper: #ffffff;
-  --ink: #0a0a0a;
-  --muted: #595959;
-  --line: #d9d9d9;
-  color-scheme: light;
+  --paper: #0c0b0b;
+  --panel: #141211;
+  --ink: #f2ede6;
+  --muted: #a39c93;
+  --line: #2b2826;
+  --edge: #a39c93;
+  --stop: #8e1320;
+  --on-stop: #ffffff;
+  color-scheme: dark;
 }
 
 [data-side="other"],
 .flip,
 [data-side="other"] .flip .flip {
-  --paper: #0a0a0a;
+  --paper: #8e1320;
+  --panel: #8e1320;
   --ink: #ffffff;
-  --muted: #a6a6a6;
-  --line: #333333;
+  --muted: #f0c9cd;
+  --line: rgb(240 201 205 / 0.35);
+  --edge: #f0c9cd;
+  --stop: #ffffff;
+  --on-stop: #8e1320;
   color-scheme: dark;
 }
 
@@ -35,9 +44,14 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-accent: var(--ink);
-  --color-amber: var(--ink);
-  --color-on-accent: var(--paper);
+  --color-panel: var(--panel);
+  --color-edge: var(--edge);
+  --color-stop: var(--stop);
+  --color-on-stop: var(--on-stop);
+
+  /* From lib/motion.ts, through the layout. */
+  --default-transition-duration: var(--quick);
+  --default-transition-timing-function: var(--ease-move);
 
   --font-heading: var(--font-bricolage);
   --font-sans: var(--font-instrument);
@@ -78,11 +92,9 @@ h3 {
 }
 
 /* Scroll progress. Scroll-driven in CSS where supported; ScrollProgress.tsx
-   sets --progress elsewhere. The blend turns it black over white and white
-   over black, so it shows on the page and on any .flip band. */
+   sets --progress elsewhere. */
 .scroll-progress {
-  background: #fff;
-  mix-blend-mode: difference;
+  background: var(--ink);
   transform-origin: left;
   transform: scaleX(var(--progress, 0));
   pointer-events: none;
