@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Project } from "@/lib/projects";
 import FlipLine, { type HiddenLine } from "./FlipLine";
 
 /** Page column: ~1240px, left aligned. */
@@ -14,7 +15,6 @@ export function SectionHeading({
   title,
   hidden,
   aside,
-  large = false,
 }: {
   id: string;
   number: string;
@@ -23,9 +23,7 @@ export function SectionHeading({
   /** Set to give the heading a second side that shows on hover, tap or Enter. */
   hidden?: HiddenLine;
   aside?: ReactNode;
-  large?: boolean;
 }) {
-  const size = large ? "text-5xl sm:text-7xl" : "text-3xl sm:text-4xl";
   return (
     <header className="border-t-2 border-ink pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -41,10 +39,31 @@ export function SectionHeading({
           <FlipLine line={hidden} />
         </h2>
       ) : (
-        <h2 id={id} className={`mt-3 font-semibold leading-tight tracking-tight ${size}`}>
+        <h2 id={id} className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
           {title}
         </h2>
       )}
+    </header>
+  );
+}
+
+/** Top of a project panel: what it is, its name, and one line with a second side. */
+export function PanelHead({ id, project, line }: { id: string; project: Project; line: HiddenLine }) {
+  return (
+    <header className="mb-8">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p className="font-mono uppercase tracking-[0.08em] text-muted">{project.subtitle}</p>
+        <StatusLabel status={project.status} />
+      </div>
+      <h2
+        id={id}
+        className="mt-3 text-[clamp(3rem,7.5vw,6rem)] font-semibold leading-[0.95] tracking-[-0.04em]"
+      >
+        {project.title}
+      </h2>
+      <p className="mt-6">
+        <FlipLine line={line} size="panel" />
+      </p>
     </header>
   );
 }
@@ -53,7 +72,7 @@ export function SectionHeading({
 export function LedgerRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
     <div className={rowGrid}>
-      <dt className="font-mono text-sm uppercase tracking-[0.1em] text-muted">{label}</dt>
+      <dt className="font-mono uppercase tracking-[0.08em] text-muted">{label}</dt>
       <dd className="max-w-[68ch] leading-relaxed">{children}</dd>
     </div>
   );
@@ -89,7 +108,7 @@ export function StatusLabel({ status }: { status: "Done" | "In progress" | "Lear
   const tone = status === "In progress" ? "border-ink bg-ink text-paper" : "border-muted text-muted";
   return (
     <span
-      className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${tone}`}
+      className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono uppercase tracking-[0.08em] ${tone}`}
     >
       {status}
     </span>

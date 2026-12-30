@@ -101,6 +101,9 @@ export const projects: Project[] = [
     stack: ["Python", "Streamlit", "Gemini API", "Ollama"],
     summary:
       "Chat with Gemini or local models through Ollama. Keeps chat history and runs on the web or in the command line.",
+    details: [
+      "Each call sends the system prompt, the history and the new question. The question and reply are saved only after a reply arrives.",
+    ],
     github: "https://github.com/Harshjha002/cli_chatbot_gemini_ai",
   },
 

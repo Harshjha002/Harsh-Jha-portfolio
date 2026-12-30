@@ -8,10 +8,20 @@ import { useLens } from "./useLens";
 
 export type HiddenLine = "work" | "ai" | "contact";
 
-const text = "block px-4 py-7 [grid-area:1/1] sm:px-6 sm:py-9";
+const sizes = {
+  large: {
+    button: "text-[2rem] leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[4rem]",
+    text: "block px-4 py-7 [grid-area:1/1] sm:px-6 sm:py-9",
+  },
+  panel: {
+    button: "text-[1.625rem] leading-[1.1] tracking-[-0.025em] sm:text-[2rem]",
+    text: "block px-4 py-4 [grid-area:1/1] sm:px-5",
+  },
+};
 
 /** One large line with a second side. It opens from where the pointer enters. */
-export default function FlipLine({ line }: { line: HiddenLine }) {
+export default function FlipLine({ line, size = "large" }: { line: HiddenLine; size?: keyof typeof sizes }) {
+  const { button, text } = sizes[size];
   const { side, markFound } = useSide();
   const { clipPath, controls } = useLens();
   const [open, setOpen] = useState(false);
@@ -50,7 +60,7 @@ export default function FlipLine({ line }: { line: HiddenLine }) {
         else if (e.detail > 0) show(e.currentTarget, e.clientX, e.clientY);
         else show(e.currentTarget);
       }}
-      className="group relative grid w-full cursor-pointer overflow-hidden border border-ink text-left font-heading text-[2rem] font-semibold leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[4rem]"
+      className={`relative grid w-full cursor-pointer overflow-hidden border border-ink text-left font-heading font-semibold ${button}`}
     >
       <span className={text} aria-hidden={open}>
         {front}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { cssEase, ms, prefersReducedMotion, wait } from "@/lib/motion";
 import { formatRupees, parsePaise } from "@/lib/money";
+import { revealOnSmallScreens } from "@/lib/reveal";
 import { buttonStyles } from "./ui";
 
 /*
@@ -13,9 +15,9 @@ import { buttonStyles } from "./ui";
  * result. A press during a run snaps that run to its end state first, so
  * nothing is lost, doubled or reordered. All money is integer paise.
  *
- * There is no colour to lean on, so shape carries the meaning: a retry
- * stops on a solid row, a rejected request on an outlined one, pending
- * rows are grey and tagged, and written rows are full ink.
+ * A blocked retry stops on a crimson row marked STOP until the next run. A
+ * rejected request stops on an outlined row. Pending rows are muted and
+ * tagged; written rows are full ink.
  */
 
 type AccountId = "A" | "B";
@@ -42,7 +44,6 @@ const BALANCE = 4;
 const WRITE = 5;
 const COMMIT = 6;
 
-const HOP_MS = 230;
 const TOKEN = 36;
 
 function newKey(): string {
@@ -57,11 +58,6 @@ const balanceOf = (entries: Entry[], account: AccountId) =>
     (sum, e) => (e.account !== account ? sum : e.type === "CREDIT" ? sum + e.paise : sum - e.paise),
     OPENING[account],
   );
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Counts a displayed number to its new value (whole paise each frame). */
 function useCountUp(target: number) {
@@ -98,7 +94,6 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
   const book = useRef<Book>({ entries: [], processed: {}, last: null });
   const run = useRef<Run | null>(null);
   const runSeq = useRef(0);
-  const scrolled = useRef(false);
 
   const railRef = useRef<HTMLDivElement>(null);
   const tokenRef = useRef<HTMLSpanElement>(null);
@@ -106,6 +101,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
   const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const tokenY = useRef(0);
+  const ledgerRef = useRef<HTMLDivElement>(null);
 
   // Only committed (posted) rows count towards balances and totals.
   const posted = entries.filter((e) => rows[e.txn] === "posted");
@@ -133,7 +129,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
     tokenY.current = y;
   };
 
-  const animateToken = async (keyframes: Keyframe[], duration: number, easing = "cubic-bezier(.4,0,.2,1)") => {
+  const animateToken = async (keyframes: Keyframe[], duration: number, easing: string = cssEase.move) => {
     const token = tokenRef.current;
     if (!token) return;
     const anim = token.animate(keyframes, { duration, easing, fill: "forwards" });
@@ -148,7 +144,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
     }
   };
 
-  const moveTo = async (y: number, duration = HOP_MS) => {
+  const moveTo = async (y: number, duration: number = ms.hop) => {
     const from = tokenY.current;
     tokenY.current = y;
     await animateToken([{ transform: `translateY(${from}px)` }, { transform: `translateY(${y}px)` }], duration);
@@ -164,6 +160,12 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
     observer.observe(rail);
     return () => observer.disconnect();
   }, []);
+
+  // Newest rows in view, inside the ledger box only.
+  useEffect(() => {
+    const box = ledgerRef.current;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [entries]);
 
   /* ── Runs ───────────────────────────────────────────── */
 
@@ -185,20 +187,15 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
     placeToken(slotY(0));
   };
 
-  /** On small screens, bring status + path into view once, gently. */
-  const revealPath = () => {
-    if (scrolled.current || prefersReducedMotion()) return;
-    scrolled.current = true;
-    const top = statusRef.current!.getBoundingClientRect().top;
-    const bottom = railRef.current!.getBoundingClientRect().bottom;
-    const margin = 12;
-    // Keep clear of the sticky header, using the same space as anchor links.
-    const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || margin;
-    if (top >= clear && bottom <= window.innerHeight - margin) return;
-    const fits = bottom - top + clear + margin <= window.innerHeight;
-    const delta = fits && bottom > window.innerHeight - margin ? bottom - window.innerHeight + margin : top - clear;
-    window.scrollBy({ top: delta, behavior: "smooth" });
-  };
+  // Animations play only on screen: leaving mid-run shows the result.
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) finishCurrent();
+    });
+    observer.observe(railRef.current!);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- finishCurrent only uses refs and setters
+  }, []);
 
   const play = async (next: Run) => {
     run.current = next;
@@ -209,7 +206,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
       finishCurrent(); // shows the end state, no movement
       return;
     }
-    revealPath();
+    revealOnSmallScreens(statusRef.current!, railRef.current!);
     placeToken(slotY(0));
 
     if (next.kind === "send") {
@@ -227,12 +224,12 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
         }
         if (!alive()) return;
       }
-      await moveTo(slotY(8), 280);
+      await moveTo(slotY(8));
       if (!alive()) return;
       setStatus(next.status);
       await wait(600);
       if (!alive()) return;
-      await animateToken([{ opacity: 1 }, { opacity: 0 }], 200);
+      await animateToken([{ opacity: 1 }, { opacity: 0 }], ms.quick);
       if (!alive()) return;
       run.current = null;
       tokenY.current = slotY(0);
@@ -241,7 +238,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
           { transform: `translateY(${tokenY.current}px)`, opacity: 0 },
           { transform: `translateY(${tokenY.current}px)`, opacity: 1 },
         ],
-        200,
+        ms.quick,
       );
       return;
     }
@@ -264,7 +261,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
         { transform: `translateY(${wall - 14}px)`, offset: 0.75, easing: "ease-in-out" },
         { transform: `translateY(${wall - 6}px)`, offset: 1 },
       ],
-      440,
+      ms.bump,
       "linear",
     );
     if (!alive()) return;
@@ -358,11 +355,11 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
       {/* Controls (mobile: first) */}
       <div className="lg:col-start-2 lg:row-start-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink pb-3">
-          <h3 className="font-heading text-xl font-semibold">Try a transfer</h3>
-          <p className="font-mono text-sm text-muted">Simulation, runs in your browser</p>
+          <h3 className="font-semibold">Try a transfer</h3>
+          <p className="font-mono text-muted">Simulation, runs in your browser</p>
         </div>
         <form onSubmit={send} className="mt-4 space-y-3" noValidate>
-          <label htmlFor={inputId} className="block text-sm font-medium">
+          <label htmlFor={inputId} className="block font-medium">
             Amount to send from A to B (₹)
           </label>
           <div className="flex flex-wrap gap-2">
@@ -373,7 +370,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
               autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="min-h-11 w-28 rounded-[4px] border border-ink bg-paper px-3 font-mono text-base"
+              className="min-h-11 w-28 rounded-[4px] border border-ink bg-paper px-3 font-mono"
             />
             <button type="submit" className={buttonStyles.primary}>
               Send transfer
@@ -395,15 +392,15 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
         ref={statusRef}
         role="status"
         aria-live="polite"
-        className={`h-12 overflow-hidden text-sm leading-6 lg:col-start-2 lg:row-start-2 ${status ? statusColor : "text-muted"}`}
+        className={`h-12 overflow-hidden leading-6 lg:col-start-2 lg:row-start-2 ${status ? statusColor : "text-muted"}`}
       >
         {status?.text ?? "Each transfer gets a new key. Send one, then retry it."}
       </p>
 
       {/* Request path with the token */}
       <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
-        <h3 className="font-heading text-xl font-semibold">Request path</h3>
-        <p className="mt-1 text-sm text-muted">POST /v1/api/transaction, in order.</p>
+        <h3 className="font-semibold">Request path</h3>
+        <p className="mt-1 text-muted">POST /v1/api/transaction, in order.</p>
 
         <div ref={railRef} className="relative mt-5">
           <span aria-hidden="true" className="absolute bottom-[18px] left-[17px] top-[18px] w-0.5 bg-line" />
@@ -422,19 +419,19 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
                   ref={(el) => {
                     stepRefs.current[i] = el;
                   }}
-                  className={`relative flex items-start gap-3 py-1 text-sm leading-5 ${
-                    state === "stopped" ? "text-paper" : ""
+                  className={`relative flex items-start gap-3 py-1 leading-6 ${
+                    state === "stopped" ? "text-on-stop" : ""
                   }`}
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] bg-ink transition-opacity duration-150 ${
+                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] bg-stop transition-opacity ${
                       state === "stopped" ? "opacity-100" : "opacity-0"
                     }`}
                   />
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] border-2 border-ink bg-paper transition-opacity duration-150 ${
+                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] border-2 border-ink bg-panel transition-opacity ${
                       state === "rejected" ? "opacity-100" : "opacity-0"
                     }`}
                   />
@@ -443,11 +440,11 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
                       slotRefs.current[i + 1] = el;
                     }}
                     aria-hidden="true"
-                    className="relative flex h-5 w-9 shrink-0 items-center justify-center"
+                    className="relative flex h-6 w-9 shrink-0 items-center justify-center"
                   >
-                    <span className="h-2.5 w-2.5 border border-muted bg-paper" />
+                    <span className="h-2.5 w-2.5 border border-muted bg-panel" />
                     <span
-                      className={`absolute h-2.5 w-2.5 bg-ink transition-opacity duration-150 ${
+                      className={`absolute h-2.5 w-2.5 bg-ink transition-opacity ${
                         lit && state === "passed" ? "opacity-100" : "opacity-0"
                       }`}
                     />
@@ -456,6 +453,15 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span className="relative">{step}</span>
+                  {i === IDEMPOTENCY && (
+                    // Always takes its space, so nothing moves when it shows.
+                    <span
+                      aria-hidden="true"
+                      className={`relative ml-auto px-2 font-mono transition-opacity ${state === "stopped" ? "" : "opacity-0"}`}
+                    >
+                      STOP
+                    </span>
+                  )}
                 </li>
               );
             })}
@@ -473,82 +479,92 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
             ₹
           </span>
         </div>
-        <p className="mt-4 text-sm text-muted">If any step inside the transaction fails, nothing is written.</p>
+        <p className="mt-4 text-muted">If any step inside the transaction fails, nothing is written.</p>
       </div>
 
       {/* Ledger */}
-      <table className="w-full border-collapse font-mono text-sm lg:col-start-2 lg:row-start-3 lg:self-start">
-        <caption className="sr-only">Ledger entries for this simulation</caption>
-        <thead>
-          <tr className="border-b border-ink text-left text-muted">
-            <th scope="col" className="w-16 py-2 pr-2 font-normal">#</th>
-            <th scope="col" className="py-2 pr-2 font-normal">Account</th>
-            <th scope="col" className="py-2 pr-2 font-normal">Type</th>
-            <th scope="col" className="py-2 text-right font-normal">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.length === 0 ? (
+      {/* A fixed height, so the panel never grows under the visitor. */}
+      <div
+        ref={ledgerRef}
+        role="region"
+        aria-label="Ledger"
+        tabIndex={0}
+        className="h-[19rem] overflow-y-auto lg:col-start-2 lg:row-start-3 lg:self-start"
+      >
+        <table className="w-full border-separate border-spacing-0 font-mono">
+          <caption className="sr-only">Ledger entries for this simulation</caption>
+          <thead>
+            <tr className="text-left text-muted *:sticky *:top-0 *:border-b *:border-ink *:bg-panel *:py-2 *:font-normal">
+              <th scope="col" className="w-20 pr-2">#</th>
+              <th scope="col" className="pr-2">Account</th>
+              <th scope="col" className="pr-2">Type</th>
+              <th scope="col" className="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="py-5 font-sans text-muted">
+                  Send a transfer to see both sides of the entry.
+                </td>
+              </tr>
+            ) : (
+              entries.map((e) => {
+                const state = rows[e.txn] ?? "posted";
+                const look =
+                  state === "reserved"
+                    ? "invisible translate-y-1.5 opacity-0"
+                    : state === "pending"
+                      ? "text-muted"
+                      : "";
+                return (
+                  <tr
+                    key={`${e.txn}-${e.type}`}
+                    className={`transition-[opacity,transform] *:py-2 ${look} ${
+                      e.type === "CREDIT" ? "*:border-b *:border-line" : ""
+                    }`}
+                  >
+                    <td className="pr-2 text-muted">
+                      {e.type !== "DEBIT" ? (
+                        ""
+                      ) : state === "pending" ? (
+                        <span className="border-b border-dashed border-muted">Pending</span>
+                      ) : (
+                        e.txn
+                      )}
+                    </td>
+                    <td className="pr-2">
+                      <span className="max-sm:sr-only">Account </span>
+                      {e.account}
+                    </td>
+                    <td className="pr-2">{e.type}</td>
+                    <td className="text-right tabular-nums">{formatRupees(e.paise)}</td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+          <tfoot className="sticky bottom-0 bg-panel">
+            <tr className="*:border-t *:border-ink *:pt-2">
+              <th scope="row" colSpan={3} className="text-left font-normal text-muted">
+                Total debits
+              </th>
+              <td className="text-right tabular-nums">{formatRupees(shownDebits)}</td>
+            </tr>
             <tr>
-              <td colSpan={4} className="py-5 font-sans text-muted">
-                Send a transfer to see both sides of the entry.
+              <th scope="row" colSpan={3} className="text-left font-normal text-muted">
+                Total credits
+              </th>
+              <td className="text-right tabular-nums">{formatRupees(shownCredits)}</td>
+            </tr>
+            <tr>
+              <td colSpan={4} className="pt-1">
+                {totalDebits === totalCredits ? "Balanced: debits equal credits" : "Not balanced"}
               </td>
             </tr>
-          ) : (
-            entries.map((e, i) => {
-              const state = rows[e.txn] ?? "posted";
-              const look =
-                state === "reserved"
-                  ? "invisible translate-y-1.5 opacity-0"
-                  : state === "pending"
-                    ? "text-muted"
-                    : "";
-              return (
-                <tr
-                  key={`${e.txn}-${e.type}`}
-                  className={`transition-[opacity,transform] duration-300 ${look} ${
-                    e.type === "CREDIT" || i === entries.length - 1 ? "border-b border-line" : ""
-                  }`}
-                >
-                  <td className="py-2 pr-2 text-muted">
-                    {e.type !== "DEBIT" ? (
-                      ""
-                    ) : state === "pending" ? (
-                      <span className="rounded-[3px] border border-dashed border-muted px-1 py-px text-[11px] uppercase tracking-wider">
-                        Pending
-                      </span>
-                    ) : (
-                      e.txn
-                    )}
-                  </td>
-                  <td className="py-2 pr-2">Account {e.account}</td>
-                  <td className="py-2 pr-2">{e.type}</td>
-                  <td className="py-2 text-right tabular-nums">{formatRupees(e.paise)}</td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-        <tfoot>
-          <tr className="border-t border-ink">
-            <th scope="row" colSpan={3} className="pt-2 text-left font-normal text-muted">
-              Total debits
-            </th>
-            <td className="pt-2 text-right tabular-nums">{formatRupees(shownDebits)}</td>
-          </tr>
-          <tr>
-            <th scope="row" colSpan={3} className="text-left font-normal text-muted">
-              Total credits
-            </th>
-            <td className="text-right tabular-nums">{formatRupees(shownCredits)}</td>
-          </tr>
-          <tr>
-            <td colSpan={4} className="pt-2">
-              {totalDebits === totalCredits ? "Balanced: debits equal credits" : "Not balanced"}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }
@@ -567,11 +583,11 @@ function Account({
       <span
         ref={slotRef}
         aria-hidden="true"
-        className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted bg-paper"
+        className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted bg-panel"
       />
-      <p className="flex flex-1 flex-wrap items-baseline justify-between gap-x-3 font-mono text-sm">
+      <p className="flex flex-1 flex-wrap items-baseline justify-between gap-x-3 font-mono">
         <span className="text-muted">{label}</span>
-        <span className="text-base tabular-nums">{formatRupees(paise)}</span>
+        <span className="tabular-nums">{formatRupees(paise)}</span>
       </p>
     </div>
   );
