@@ -7,7 +7,7 @@ export default function FeaturedWork() {
   const study = project.caseStudy!;
 
   return (
-    <section id="work" aria-labelledby="work-heading" className="pb-16 pt-6 sm:pb-20 sm:pt-8">
+    <section id="work" aria-labelledby="work-heading" className="pb-11 pt-6 sm:pb-14 sm:pt-8">
       <Container>
         <SectionHeading id="work-heading" number="01" label="Featured work" title={project.title} />
         <p className="mt-3 max-w-[60ch] text-lg text-muted">{project.summary}</p>

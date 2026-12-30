@@ -100,8 +100,7 @@ export const projects: Project[] = [
     primaryStack: "Python",
     stack: ["Python", "Streamlit", "Gemini API", "Ollama"],
     summary:
-      "Chat with the Gemini API or local models through Ollama, switching provider without changing the app.",
-    details: ["Switchable provider", "Chat history", "Web (Streamlit) and command-line versions"],
+      "Chat with Gemini or local models through Ollama. Keeps chat history and runs on the web or in the command line.",
     github: "https://github.com/Harshjha002/cli_chatbot_gemini_ai",
   },
 

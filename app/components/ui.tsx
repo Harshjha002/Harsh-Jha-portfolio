@@ -84,7 +84,7 @@ export function StatusLabel({ status }: { status: "Done" | "In progress" | "Lear
 }
 
 /** Spacing shared by every section after the featured one. */
-export const sectionSpacing = "py-14 sm:py-16";
+export const sectionSpacing = "py-9 sm:py-11";
 
 /** Grid for a ledger row: left column for dates/labels, right for detail. */
 export const rowGrid = "grid gap-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr] sm:gap-8";

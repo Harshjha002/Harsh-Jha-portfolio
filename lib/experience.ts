@@ -24,7 +24,7 @@ export const experience: ExperienceEntry[] = [
     company: "Invicto Labs",
     location: "Bangalore",
     summary:
-      "Node.js/Puppeteer automation across 100+ U.S. county websites, with Express APIs to run and monitor jobs.",
+      "Node.js/Puppeteer automation that collects mortgage data from 100+ U.S. county websites, with Express APIs to run and monitor jobs.",
     stack: ["Node.js", "Puppeteer", "Express"],
   },
   {
