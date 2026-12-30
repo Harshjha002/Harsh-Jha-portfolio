@@ -3,21 +3,24 @@ import { Bricolage_Grotesque, IBM_Plex_Mono, Instrument_Sans } from "next/font/g
 import { profile } from "@/lib/profile";
 import "./globals.css";
 
+// Only the weights the design uses, to keep the font files small.
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin"],
+  weight: "600",
   variable: "--font-bricolage",
   display: "swap",
 });
 
 const instrument = Instrument_Sans({
   subsets: ["latin"],
+  weight: ["400", "500"],
   variable: "--font-instrument",
   display: "swap",
 });
 
 const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: "400",
   variable: "--font-plex-mono",
   display: "swap",
 });
