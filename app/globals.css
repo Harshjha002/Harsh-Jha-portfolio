@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A wide but short screen, such as a 1366x768 laptop. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 53rem));
+
 /* ── Two sides ─────────────────────────────────────────────
    Dark is the full stack developer. Crimson is the hidden side: the AI builder.
    .flip shows the opposite side of whatever the page is on.
@@ -11,6 +14,7 @@
 .flip .flip {
   --paper: #0c0b0b;
   --panel: #141211;
+  --panel-next: #1f1c1a;
   --ink: #f2ede6;
   --muted: #a39c93;
   --line: #2b2826;
@@ -25,6 +29,7 @@
 [data-side="other"] .flip .flip {
   --paper: #8e1320;
   --panel: #8e1320;
+  --panel-next: #8e1320;
   --ink: #ffffff;
   --muted: #f0c9cd;
   --line: rgb(240 201 205 / 0.35);
