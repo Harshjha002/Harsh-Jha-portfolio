@@ -130,9 +130,9 @@ export const projects: Project[] = [
     section: "also-built",
     status: "Done",
     primaryStack: "Java",
-    stack: ["Java", "Spring Boot", "Spring Security", "PostgreSQL", "Redis", "Docker"],
+    stack: ["Java", "Spring Boot", "PostgreSQL", "Redis", "Docker"],
     summary:
-      "Wallet backend with JWT and OTP sign-in, money transfers and QR payments, using pessimistic locking and idempotency keys for transfers and Redis for rate limiting.",
+      "Wallet backend with JWT sign-in, email OTP verification, transfers and QR payments. Uses row locking and idempotency keys for transfers, and Redis for rate limiting.",
     github: "https://github.com/Harshjha002/nivora-finance-backend",
   },
   {
@@ -143,9 +143,9 @@ export const projects: Project[] = [
     section: "also-built",
     status: "Done",
     primaryStack: "Java",
-    stack: ["Java", "Spring WebFlux", "MongoDB", "Kafka", "Elasticsearch"],
+    stack: ["Java", "Spring WebFlux", "MongoDB", "Kafka"],
     summary:
-      "Q&A backend with non-blocking Spring WebFlux APIs, Kafka events for async work, and Elasticsearch for full-text search.",
+      "Q&A backend with non-blocking Spring WebFlux APIs. Kafka events update question view counts in the background.",
     github: "https://github.com/Harshjha002/Nivora-Ask",
   },
   {
@@ -156,9 +156,9 @@ export const projects: Project[] = [
     section: "also-built",
     status: "Done",
     primaryStack: "Java",
-    stack: ["Java", "Spring Boot", "Spring Data JPA", "MySQL", "ShardingSphere"],
+    stack: ["Java", "Spring Boot", "MySQL", "ShardingSphere"],
     summary:
-      "Wallet transfers as a multi-step Saga with idempotency keys and database locking, plus basic sharding with ShardingSphere.",
+      "Wallet transfers built as a multi-step Saga that can undo completed steps, with idempotency keys, row locking and a two-database sharding setup.",
     github: "https://github.com/Harshjha002/nivora-wallet",
   },
 ];
