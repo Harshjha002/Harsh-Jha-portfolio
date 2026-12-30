@@ -48,7 +48,6 @@ const shortKey = (key: string) => `${key.slice(0, 8)}…`;
 
 export default function TransferDemo() {
   const inputId = useId();
-  const hintId = useId();
   const [amount, setAmount] = useState("250");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [processed, setProcessed] = useState<Record<string, number>>({}); // key → txn
@@ -68,13 +67,13 @@ export default function TransferDemo() {
     event.preventDefault();
     const paise = parsePaise(amount);
     if (paise === null) {
-      setStatus({ tone: "error", text: "Enter a positive amount with up to 2 decimals, like 250 or 99.50." });
+      setStatus({ tone: "error", text: "Enter a positive amount with up to 2 decimals, e.g. 250 or 99.50." });
       return;
     }
     if (paise > balance("A")) {
       setStatus({
         tone: "error",
-        text: `Rejected: Account A has ${formatRupees(balance("A"))}. Nothing was written.`,
+        text: `Rejected: Account A only has ${formatRupees(balance("A"))}. Nothing written.`,
       });
       return;
     }
@@ -90,20 +89,16 @@ export default function TransferDemo() {
     setLastSuccess({ key, paise, txn });
     setStatus({
       tone: "ok",
-      text: `Transfer ${txn} committed: ${formatRupees(paise)} from A to B. Two rows written.`,
+      text: `Transfer ${txn} written: ${formatRupees(paise)} from A to B, key ${shortKey(key)}`,
     });
   }
 
   function retry() {
     if (!lastSuccess) return;
-    const { key, paise } = lastSuccess;
-    // A real server would look the key up before doing any work.
-    const original = processed[key];
-    if (original !== undefined) {
-      setStatus({
-        tone: "info",
-        text: `Key ${shortKey(key)} already used for transfer ${original} (${formatRupees(paise)}). Returned the original result. No new rows.`,
-      });
+    // Repeats the last successful request with its original key and amount.
+    // A real server looks the key up before doing any work.
+    if (processed[lastSuccess.key] !== undefined) {
+      setStatus({ tone: "info", text: "Same key, so no new rows. Original result returned." });
     }
   }
 
@@ -139,7 +134,6 @@ export default function TransferDemo() {
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              aria-describedby={hintId}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className="min-h-11 w-32 rounded-[4px] border border-ink bg-paper px-3 font-mono text-base"
@@ -156,15 +150,15 @@ export default function TransferDemo() {
               Retry same request
             </button>
           </div>
-          <p id={hintId} className="text-sm text-muted">
-            {lastSuccess
-              ? `Retry resends transfer ${lastSuccess.txn}: ${formatRupees(lastSuccess.paise)} with Idempotency-Key ${shortKey(lastSuccess.key)}`
-              : "Each transfer gets a new Idempotency-Key."}
-          </p>
         </form>
 
-        <p role="status" aria-live="polite" className={`min-h-6 text-sm ${statusColor}`}>
-          {status?.text}
+        {/* One message area with a fixed height (two lines), so the table never moves. */}
+        <p
+          role="status"
+          aria-live="polite"
+          className={`h-12 overflow-hidden text-sm leading-6 ${status ? statusColor : "text-muted"}`}
+        >
+          {status?.text ?? "Each transfer gets a new key. Send one, then retry it."}
         </p>
 
         {/* Ledger */}

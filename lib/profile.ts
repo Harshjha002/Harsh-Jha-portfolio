@@ -33,7 +33,7 @@ export const profile = {
 
   hero: {
     heading: "I build software where the numbers have to be right.",
-    text: "Python full stack developer working with FastAPI, React and PostgreSQL at work. I've also built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm adding AI to that.",
+    text: "At work I use FastAPI, React and PostgreSQL. I've also built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm adding AI to that.",
   },
 
   resume: "/assets/Resume.pdf",

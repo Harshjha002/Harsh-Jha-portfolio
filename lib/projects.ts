@@ -59,21 +59,21 @@ export const projects: Project[] = [
     primaryStack: "Node.js",
     stack: ["Node.js", "Express", "MongoDB", "Zod", "JWT", "Jest", "Docker", "GitHub Actions"],
     summary:
-      "A wallet API where balances are never stored. They are derived from an append-only, double-entry ledger.",
+      "A wallet API where balances are never stored. They are calculated from a permanent, double-entry ledger.",
     github: "https://github.com/Harshjha002/nivora-ledger",
     live: "https://nivora-ledger.vercel.app/api-docs/",
     caseStudy: {
       problem:
         "Many wallet projects keep a mutable balance field. Under concurrent requests it can drift, it leaves no audit trail, and a failure halfway through a transfer is hard to recover from.",
       approach:
-        "Every transfer writes a DEBIT entry and a CREDIT entry inside one MongoDB transaction, so both happen or neither does. Entries are immutable; corrections are new offsetting entries. Balances are summed from the ledger on every read, and money is stored as whole paise. Each money-moving request needs an Idempotency-Key header, so a retried request returns the original result instead of moving money twice.",
+        "Every transfer writes a debit and a credit in one MongoDB transaction, so both happen or neither does. Entries are never edited. Each request carries a unique key, so a retry can't move money twice.",
       hardest:
         "Two transfers from the same account at the same moment can both read the old balance and both pass the funds check. Each transfer increments a transferVersion field on the sender inside the transaction, which makes MongoDB serialise concurrent transfers from that account.",
       result: [
         "43 automated tests (Jest and Supertest) against a MongoDB replica set in memory.",
         "One test fires 5 full-balance transfers from one account at once: exactly 1 succeeds and the balance never goes negative.",
         "Another test retries a transfer with the same key and checks the balance is unchanged.",
-        "CI on GitHub Actions runs lint and tests on every push and publishes a Docker image.",
+        "GitHub Actions runs lint and tests on every push, and publishes a Docker image from main.",
       ],
       flow: [
         "Auth: JWT + blacklist check",

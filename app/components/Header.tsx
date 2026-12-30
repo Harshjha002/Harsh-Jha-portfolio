@@ -11,30 +11,29 @@ export default function Header() {
       >
         Skip to content
       </a>
-      <Container className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-4">
-        <Link href="/" className="font-heading text-lg font-semibold tracking-tight">
+      {/* Mobile: name + Resume on row 1, links on row 2. From sm: one row. */}
+      <Container className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3 sm:py-4">
+        <Link href="/" className="mr-auto font-heading text-lg font-semibold tracking-tight">
           {profile.name}
         </Link>
-        <nav aria-label="Main">
-          <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.95rem]">
+        <nav aria-label="Main" className="order-last w-full sm:order-0 sm:w-auto">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
             {navLinks.map((link) => (
               <li key={link.href}>
-                <a href={link.href} className="py-2 hover:text-accent">
+                <a href={link.href} className="inline-block py-2 hover:text-accent">
                   {link.label}
                 </a>
               </li>
             ))}
-            <li>
-              <a
-                href={profile.resume}
-                className="inline-flex min-h-9 items-center rounded-[4px] border border-ink px-3 font-medium hover:bg-ink hover:text-paper"
-              >
-                Resume
-                <span className="sr-only"> (PDF)</span>
-              </a>
-            </li>
           </ul>
         </nav>
+        <a
+          href={profile.resume}
+          className="inline-flex min-h-9 items-center rounded-[4px] border border-ink px-3 text-[0.95rem] font-medium hover:bg-ink hover:text-paper"
+        >
+          Resume
+          <span className="sr-only"> (PDF)</span>
+        </a>
       </Container>
     </header>
   );
