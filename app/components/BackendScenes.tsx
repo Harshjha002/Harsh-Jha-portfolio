@@ -1,124 +1,125 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { cssEase, ms } from "@/lib/motion";
 import { useScene } from "./useScene";
 
 /*
- * One picture per backend project. They only show what the code really does,
- * and carry no numbers. The large line above each one says the same in words.
- * Positions are shares of the scene's width (cqw), so they fit any screen.
+ * One picture per backend project, each with its own shape: Finance rises,
+ * Ask runs across, Wallet fills and empties. They only show what the code
+ * really does, and carry no totals. The large line above says it in words.
  */
 
-const glide = { transition: `transform ${ms.travel}ms ${cssEase.move}` };
-const scene =
-  "@container relative h-56 overflow-hidden font-heading text-base font-semibold tracking-[-0.02em] sm:h-64 sm:text-2xl lg:h-72 lg:text-3xl short:h-60";
-const outline = "border-2 border-muted bg-panel text-ink";
-const solid = "border-2 border-ink bg-ink text-paper";
-const wire = "absolute h-1.5 -translate-y-1/2 bg-ink lg:h-2.5";
+const scene = "relative h-72 font-heading font-semibold tracking-[-0.03em] sm:h-80 short:h-64";
 const show = (on: boolean) => `transition-opacity ${on ? "opacity-100" : "opacity-0"}`;
+const move = (property: string, duration: number = ms.travel) => ({
+  transition: `${property} ${duration}ms ${cssEase.move}`,
+});
 
-/** Row locking: the first transfer holds the wallet row, the second waits. */
-const FINANCE = [500, 1300, 2700, 3300, 4500] as const;
+/** A block that fills with solid colour. The words on it turn over exactly where the edge passes. */
+function Block({ filled, from, dashed = false, children }: { filled: number; from: "left" | "bottom"; dashed?: boolean; children: ReactNode }) {
+  const rest = 100 - filled;
+  const body = "absolute inset-0 flex flex-col justify-between p-3 sm:p-5 lg:p-7";
+  return (
+    <>
+      <div className={`${body} rounded-[4px] border-2 border-muted bg-panel ${dashed ? "border-dashed" : ""}`}>{children}</div>
+      <div
+        className={`${body} rounded-[4px] border-2 border-ink bg-ink text-paper`}
+        style={{ ...move("clip-path"), clipPath: from === "left" ? `inset(0 ${rest}% 0 0)` : `inset(${rest}% 0 0 0)` }}
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** Row locking: the second transfer is held behind a bar until the first is done. */
+const FINANCE = [400, 1100, 2300, 3000, 3300, 4000] as const;
 export function FinanceScene() {
   const { ref, step } = useScene<HTMLDivElement>(FINANCE);
+  const open = step >= 4;
   const lanes = [
-    { name: "Transfer 1", top: "top-[37%]", inside: step === 1 || step === 2, waiting: false, done: step >= 3 },
-    { name: "Transfer 2", top: "top-[85%]", inside: step === 4, waiting: step === 2 || step === 3, done: step >= 5 },
+    { name: "Transfer 1", filled: step >= 3 ? 100 : step >= 1 ? 55 : 0, word: step >= 3 ? "Done" : "" },
+    { name: "Transfer 2", filled: step >= 5 ? 100 : step >= 1 ? 34 : 0, word: step >= 6 ? "Done" : step >= 2 && !open ? "Waiting" : "" },
   ];
-  const locked = lanes.some((lane) => lane.inside);
+  const half = "flex w-1/2 items-center bg-muted px-2 leading-none text-paper sm:px-5";
 
   return (
-    <div ref={ref} aria-hidden="true" data-scene={step} className={scene}>
-      <div
-        className={`absolute inset-y-0 right-0 w-[46%] rounded-[4px] p-2.5 transition-colors sm:p-4 lg:px-8 ${locked ? solid : outline}`}
-      >
-        Wallet row
-        <span className={`absolute left-2.5 top-[61%] -translate-y-1/2 sm:left-4 lg:left-8 ${show(locked)}`}>Locked</span>
-      </div>
-      {lanes.map(({ name, top, inside, waiting, done }) => (
-        <div key={name}>
-          <span className={`absolute left-0 -translate-y-1/2 ${top} ${show(waiting)}`}>Waiting</span>
-          <span className={`absolute left-[33%] -translate-y-1/2 ${top} ${show(done)}`}>Done</span>
-          <span
-            className={`absolute left-0 flex h-11 w-[30%] items-center justify-center rounded-full border-2 transition-colors sm:h-14 lg:h-16 short:h-13 ${top} ${
-              inside ? "border-ink bg-panel text-ink" : "border-ink bg-ink text-paper"
-            }`}
-            style={{ ...glide, transform: `translate(${inside ? 62 : waiting ? 22.5 : 0}cqw, -50%)` }}
-          >
-            {name}
-          </span>
+    <div ref={ref} aria-hidden="true" data-scene={step} data-last={step === FINANCE.length} className={`${scene} grid grid-cols-2 gap-2 sm:gap-4`}>
+      {lanes.map(({ name, filled, word }, i) => (
+        <div key={name} className="relative overflow-hidden rounded-[4px]">
+          <Block filled={filled} from="bottom">
+            <span className="text-2xl leading-none sm:text-4xl lg:text-5xl">{name}</span>
+            <span className="text-3xl leading-none sm:text-5xl lg:text-7xl short:text-5xl">{word}</span>
+          </Block>
+          {i === 1 && (
+            <div className="absolute inset-x-0 bottom-[36%] flex h-12 text-lg sm:h-16 sm:text-2xl lg:text-3xl">
+              <span className={half} style={{ ...move("transform"), transform: open ? "translateX(-101%)" : "none" }}>
+                Wallet row
+              </span>
+              <span className={`${half} justify-end`} style={{ ...move("transform"), transform: open ? "translateX(101%)" : "none" }}>
+                Locked
+              </span>
+            </div>
+          )}
         </div>
       ))}
     </div>
   );
 }
 
-/** Kafka: the question opens at once, and the view is counted afterwards. */
-const ASK = [400, 1000, 1700, 2300, 3000] as const;
+/** Kafka: the question opens at once. The event crosses, and the view is counted afterwards. */
+const ASK = [300, 900, 1700, 2500] as const;
 export function AskScene() {
   const { ref, step } = useScene<HTMLDivElement>(ASK);
-  const at = step < 2 ? 20 : step < 4 ? 54 : 85;
+  const along = step >= 3 ? 1 : step >= 2 ? 0.42 : 0;
+  // On phones the words sit under the line, so the picture has the whole width.
+  const word = "absolute top-[89%] text-lg leading-none transition-colors sm:text-3xl lg:text-5xl";
+  const above = "lg:top-1/2 lg:-translate-y-[calc(100%+1.75rem)]";
+  const tone = (on: boolean) => (on ? "text-ink" : "text-muted");
 
   return (
-    <div ref={ref} aria-hidden="true" data-scene={step} className={scene}>
-      <span className={`${wire} left-[20%] right-[10%] top-1/2`} />
-      <div
-        className={`absolute left-0 top-1/2 z-10 flex h-2/3 w-[32%] -translate-y-1/2 items-center rounded-[4px] px-2.5 transition-colors sm:px-4 lg:px-8 ${step >= 1 ? solid : outline}`}
-      >
-        Question opened
-      </div>
-      <div
-        className={`absolute left-[43%] top-1/2 z-10 flex h-1/2 w-[22%] -translate-y-1/2 items-center justify-center rounded-[4px] transition-colors ${step === 3 ? solid : outline}`}
-      >
-        Kafka
-      </div>
+    <div ref={ref} aria-hidden="true" data-scene={step} data-last={step === ASK.length} className={`${scene} @container-[size]`}>
+      <span className="absolute inset-x-0 top-[82%] h-2 -translate-y-1/2 bg-line lg:top-1/2 lg:h-4" />
       <span
-        className="absolute left-0 top-1/2 h-6 w-6 rounded-full bg-ink ring-4 ring-panel lg:h-9 lg:w-9"
-        style={{ ...glide, transform: `translate(calc(${at}cqw - 50%), -50%)`, visibility: step === 0 ? "hidden" : "visible", zIndex: 5 }}
+        className="absolute inset-x-0 top-[82%] h-2 origin-left bg-ink lg:top-1/2 lg:h-4"
+        style={{ ...move("transform", ms.page), transform: `translateY(-50%) scaleX(${along})` }}
       />
-      <div className={`absolute inset-y-0 right-0 z-10 w-[24%] rounded-[4px] p-2.5 sm:p-4 lg:px-8 ${outline}`}>
-        Views
-        <span
-          className="absolute inset-x-0 top-[58%] text-center text-[clamp(2.75rem,14cqw,10rem)] leading-none tracking-[-0.06em]"
-          style={{ ...glide, transform: `translateY(-50%) scale(${step >= 5 ? 1 : 0})` }}
-        >
-          +1
-        </span>
-      </div>
+      <span className={`${word} ${above} left-0 ${tone(step >= 1)}`}>Question opened</span>
+      <span className={`${word} ${above} left-[54%] lg:left-[42%] ${tone(step >= 3)}`}>Kafka</span>
+      <span className={`${word} right-0 lg:left-[42%] lg:right-auto lg:top-1/2 lg:translate-y-7 ${tone(step >= 4)}`}>Views</span>
+      {/* The line runs on behind it, and becomes the bar of the plus on wide screens. */}
+      <span
+        data-picture
+        className="absolute right-0 top-[39%] origin-bottom-right text-[min(106cqh,90cqw)] leading-[0.72] tracking-[-0.07em] lg:top-1/2 lg:text-[128cqh]"
+        style={{ ...move("transform", ms.settle), transform: `translateY(-50%) scale(${step >= 4 ? 1 : 0})` }}
+      >
+        +1
+      </span>
     </div>
   );
 }
 
-/** Saga: a step fails, so the finished step before it is undone. */
-const WALLET = [500, 1300, 2000, 2900, 3700] as const;
+/** Saga: the last step fails, so the finished steps are undone in reverse. */
+const WALLET = [300, 1000, 1700, 2400, 3100, 3800] as const;
 export function WalletScene() {
   const { ref, step } = useScene<HTMLDivElement>(WALLET);
-  const failed = step >= 3;
-  const undone = step >= 5;
-  const at = step === 2 || step === 3 ? 36 : step >= 1 ? 14 : 0;
   const steps = [
-    { name: "Debit", left: "left-0", look: step >= 1 && !undone ? solid : outline, note: "Undone", on: undone },
-    { name: "Credit", left: "left-[36%]", look: failed ? `${outline} border-dashed` : outline, note: "Failed", on: failed },
-    { name: "Update status", left: "left-[72%]", look: outline, note: "", on: false },
+    { name: "Debit", filled: step >= 1 && step < 6 ? 100 : 0, word: step >= 6 ? "Undone" : "" },
+    { name: "Credit", filled: step >= 2 && step < 5 ? 100 : 0, word: step >= 5 ? "Undone" : "" },
+    { name: "Update status", filled: step === 3 ? 60 : 0, word: step >= 4 ? "Failed" : "" },
   ];
 
   return (
-    <div ref={ref} aria-hidden="true" data-scene={step} className={scene}>
-      <span className={`${wire} left-[14%] right-[14%] top-[48%]`} />
-      {steps.map(({ name, left, look, note, on }) => (
-        <div key={name}>
-          <div className={`absolute top-0 h-[72%] w-[28%] rounded-[4px] p-2.5 leading-tight transition-colors sm:p-4 lg:px-8 lg:py-6 ${left} ${look}`}>
-            {name}
-          </div>
-          <span className={`absolute bottom-0 text-xl sm:text-3xl lg:text-5xl ${left} ${show(on)}`}>{note}</span>
+    <div ref={ref} aria-hidden="true" data-scene={step} data-last={step === WALLET.length} className={`${scene} grid grid-cols-3 gap-1.5 sm:gap-3`}>
+      {steps.map(({ name, filled, word }, i) => (
+        <div key={name} className="relative">
+          <Block filled={filled} from="left" dashed={i === 2 && step >= 4}>
+            <span className="text-xl leading-none sm:text-4xl lg:text-5xl">{name}</span>
+            <span className={`text-[1.375rem] leading-none sm:text-5xl lg:text-7xl ${show(word !== "")}`}>{word || "\u00a0"}</span>
+          </Block>
         </div>
       ))}
-      <span
-        className={`absolute left-0 top-[48%] flex h-10 w-10 items-center justify-center rounded-full bg-ink text-paper ring-4 ring-panel sm:h-14 sm:w-14 lg:h-16 lg:w-16 ${show(step >= 1 && !undone)}`}
-        style={{ ...glide, transform: `translate(calc(${at}cqw - 50%), -50%)` }}
-      >
-        ₹
-      </span>
     </div>
   );
 }
