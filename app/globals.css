@@ -137,8 +137,8 @@ h3 {
 
 /* Hero headline: four lines that fill the first screen on any shape of window. */
 .hero-type {
-  /* The longest line is about 7.1em, so on narrow screens it spans the column. */
-  font-size: calc((100vw - 2.5rem) / 7.15);
+  /* --fit is the length of the longest line in em, so on narrow screens it spans the column. */
+  font-size: calc((100vw - 2.5rem) / var(--fit, 7.15));
   line-height: 0.96;
   letter-spacing: -0.045em;
   white-space: pre-line;
@@ -146,7 +146,7 @@ h3 {
 }
 @media (min-width: 40rem) {
   .hero-type {
-    font-size: clamp(2.6rem, min(calc((100vw - 4rem) / 7.15), 15.2svh), 10rem);
+    font-size: clamp(2.6rem, min(calc((100vw - 4rem) / var(--fit, 7.15)), 15.2svh), 10rem);
   }
 }
 

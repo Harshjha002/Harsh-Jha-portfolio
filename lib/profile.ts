@@ -38,13 +38,12 @@ export const profile = {
    */
   twoSides: {
     hero: {
-      /** The headline in phrases of two lines. Each one turns over on its own. */
-      phrases: [
-        { seen: "I build\nsoftware where", other: "I ship\nsoftware fast." },
-        { seen: "the numbers\nhave to be right.", other: "The numbers\nare still right." },
-      ],
+      /** The first two lines turn over. The rest of the headline is the same on both sides. */
+      seen: "I build\nsoftware where",
+      other: "I ship\nsoftware fast, but",
+      rest: "the numbers\nhave to be right.",
       /** The words of the hidden side that get an underline. */
-      underlined: ["ship", "fast."],
+      underlined: ["ship", "fast"],
       otherText: "AI helps me move faster. I still read, test and understand the code I ship.",
     },
     work: { seen: "Every transfer balances.", other: "I sent it twice. It moved once." },

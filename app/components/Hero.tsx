@@ -13,14 +13,14 @@ const lensRadius = (width: number) => Math.min(280, Math.max(110, width * 0.17))
 /** A tap leaves the circle open for a moment, long enough to read. */
 const TAP_OPEN_MS = 1600;
 
-type Phrase = 0 | 1 | 2; // two in the headline, then the small text
+type Phrase = 0 | 1; // the start of the headline, and the small text
 
 /** The hidden words, with the ones that matter underlined. */
 function Marked({ text }: { text: string }) {
   const { underlined } = profile.twoSides.hero;
-  return text.split(/([ \n])/).map((word, i) =>
+  return text.split(/([ \n,])/).map((word, i) =>
     (underlined as readonly string[]).includes(word) ? (
-      <span key={i} className="underline decoration-[0.06em] underline-offset-[0.1em]">
+      <span key={i} className="underline decoration-[0.06em] underline-offset-[0.1em] [text-decoration-skip-ink:none]">
         {word}
       </span>
     ) : (
@@ -51,30 +51,27 @@ function Face({ side, turned }: { side: Side; turned?: Phrase | null }) {
   const copy = turned !== undefined;
   const Heading = copy ? "p" : "h1";
   const hiddenAt = (phrase: Phrase) => (side === "other") !== (turned === phrase);
+  const start = [twoSides.hero.seen, <Marked key="other" text={twoSides.hero.other} />];
+  const hiddenStart = hiddenAt(0);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-10 px-5 pb-10 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
       <div>
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">{role}</p>
-        <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 font-heading font-semibold">
-          {twoSides.hero.phrases.map(({ seen, other }, i) => {
-            const texts = [seen, <Marked key="other" text={other} />];
-            const hidden = hiddenAt(i as Phrase);
-            return (
-              <span key={seen} data-phrase={i} className="block w-fit">
-                {copy ? <Swap shown={texts[hidden ? 1 : 0]} spare={texts[hidden ? 0 : 1]} /> : texts[hidden ? 1 : 0]}
-                {i === 0 && !copy ? " " : null}
-              </span>
-            );
-          })}
+        <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 [--fit:7.85] font-heading font-semibold">
+          <span data-phrase={0} className="block w-fit">
+            {copy ? <Swap shown={start[hiddenStart ? 1 : 0]} spare={start[hiddenStart ? 0 : 1]} /> : start[hiddenStart ? 1 : 0]}
+            {copy ? null : " "}
+          </span>
+          <span className="block">{twoSides.hero.rest}</span>
         </Heading>
       </div>
 
       <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
-        <p data-phrase={2} className="max-w-[58ch] text-lg leading-relaxed text-muted">
+        <p data-phrase={1} className="max-w-[58ch] text-lg leading-relaxed text-muted">
           <Swap
-            shown={hiddenAt(2) ? twoSides.hero.otherText : hero.text}
-            spare={hiddenAt(2) ? hero.text : twoSides.hero.otherText}
+            shown={hiddenAt(1) ? twoSides.hero.otherText : hero.text}
+            spare={hiddenAt(1) ? hero.text : twoSides.hero.otherText}
           />
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -116,8 +113,19 @@ export default function Hero() {
   /** 0: the circle follows the pointer. 1: it rests on the hidden words. */
   const pull = useSpring(0, spring.pull);
 
+  // Measured once per phrase, not on every move. A resize or a new font clears it.
+  const rests = useRef<Partial<Record<Phrase, Rest>>>({});
+  useEffect(() => {
+    const observer = new ResizeObserver(() => (rests.current = {}));
+    section.current!.querySelectorAll("[data-phrase]").forEach((phrase) => observer.observe(phrase));
+    observer.observe(section.current!);
+    return () => observer.disconnect();
+  }, []);
+
   /** Where the circle covers all of a phrase, on both sides. */
   const findRest = useCallback((phrase: Phrase): Rest | null => {
+    const known = rests.current[phrase];
+    if (known) return known;
     const box = section.current?.getBoundingClientRect();
     const words = [...(section.current?.querySelectorAll(`[data-phrase="${phrase}"]`) ?? [])];
     if (!box || words.length < 2) return null;
@@ -126,7 +134,7 @@ export default function Hero() {
     const right = Math.max(...rects.map((r) => r.right)) - box.left;
     const top = Math.min(...rects.map((r) => r.top)) - box.top;
     const bottom = Math.max(...rects.map((r) => r.bottom)) - box.top;
-    return {
+    return (rests.current[phrase] = {
       x: (left + right) / 2,
       y: (top + bottom) / 2,
       radius: Math.hypot(right - left, bottom - top) / 2 + 6,
@@ -135,7 +143,7 @@ export default function Hero() {
           Math.max(left - point.x, 0, point.x - right),
           Math.max(top - point.y, 0, point.y - bottom),
         ),
-    };
+    });
   }, []);
 
   /** Puts the circle between the pointer and the phrase, as far as it is pulled. */
@@ -186,7 +194,7 @@ export default function Hero() {
     pointer.current = at;
     // Letting go takes a little more distance than being caught, so it never flickers.
     const margin = lensRadius(box.width) * (pulled.current ? 0.3 : 0.12);
-    const nearest = ([0, 1, 2] as const)
+    const nearest = ([0, 1] as const)
       .map((phrase) => ({ phrase, distance: findRest(phrase)?.distance(at) ?? Infinity }))
       .reduce((a, b) => (b.distance < a.distance ? b : a));
     pulled.current = nearest.distance < margin;
