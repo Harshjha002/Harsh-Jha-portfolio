@@ -3,9 +3,11 @@
 /* ── Two sides ─────────────────────────────────────────────
    White is what people see. Black is the other one.
    .flip shows the opposite side of whatever the page is on.
+   A .flip inside a .flip turns back to the side the page is on.
    Contrast is checked by scripts/check-contrast.mjs. */
 :root,
-[data-side="other"] .flip {
+[data-side="other"] .flip,
+.flip .flip {
   --paper: #ffffff;
   --ink: #0a0a0a;
   --muted: #595959;
@@ -14,7 +16,8 @@
 }
 
 [data-side="other"],
-.flip {
+.flip,
+[data-side="other"] .flip .flip {
   --paper: #0a0a0a;
   --ink: #ffffff;
   --muted: #a6a6a6;
