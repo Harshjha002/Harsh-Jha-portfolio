@@ -15,7 +15,7 @@ const sizes = {
     mark: "h-8 w-8 lg:h-11 lg:w-11",
   },
   panel: {
-    button: "text-[1.625rem] leading-[1.1] tracking-[-0.025em] sm:text-[2rem]",
+    button: "text-[1.625rem] leading-[1.1] tracking-[-0.025em] sm:text-[2rem] lg:text-4xl lg:leading-[1.1]",
     text: "px-4 py-4 sm:px-5",
     mark: "h-6 w-6",
   },

@@ -150,6 +150,14 @@ h3 {
   }
 }
 
+/* "Moved once." Two lines, as large as the screen allows: about 3.2em wide. */
+.flood-type {
+  font-size: min(calc((100vw - 2.5rem) / 3.3), 30svh, 17rem);
+  line-height: 0.88;
+  letter-spacing: -0.05em;
+  white-space: pre-line;
+}
+
 /* The whole page turns over from the point you pressed (see SideProvider). */
 ::view-transition-old(root),
 ::view-transition-new(root) {

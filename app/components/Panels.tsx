@@ -163,7 +163,7 @@ export function Panel({ id, label, children }: { id: string; label: string; chil
       aria-labelledby={label}
       className="relative bg-paper data-slides:sticky [&+&]:[--panel:var(--panel-next)] lg:grid lg:min-h-[calc(100svh-4.5rem)]"
     >
-      <div className="relative flex flex-col border-t border-edge bg-panel py-12 lg:justify-center lg:py-10 short:justify-start short:py-4">
+      <div className="relative flex flex-col overflow-x-clip border-t border-edge bg-panel py-12 lg:justify-center lg:py-10 short:justify-start short:py-4">
         {children}
         <div data-shade aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[#0c0b0b] opacity-0" />
       </div>

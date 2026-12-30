@@ -17,6 +17,10 @@ export const ms = {
   travel: 700,
   /** Hitting the wall at a blocked step. */
   bump: 440,
+  /** A blocked retry spreading over the scene. */
+  flood: 400,
+  /** Two very large words, held long enough to read. */
+  read: 1200,
   /** The one quiet preview of the chatbot waits this long before it starts. */
   settle: 600,
   /** The whole page turning over. */
