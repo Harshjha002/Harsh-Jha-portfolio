@@ -48,7 +48,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 4.5rem; /* The sticky header's height. */
 }
 
 body {
@@ -77,7 +77,35 @@ h3 {
   color: var(--paper);
 }
 
+/* Scroll progress. Scroll-driven in CSS where supported; ScrollProgress.tsx
+   sets --progress elsewhere. The blend turns it black over white and white
+   over black, so it shows on the page and on any .flip band. */
+.scroll-progress {
+  background: #fff;
+  mix-blend-mode: difference;
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+  pointer-events: none;
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    animation: progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .scroll-progress {
+    display: none;
+  }
   html {
     scroll-behavior: auto;
   }
