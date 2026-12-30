@@ -1,8 +1,5 @@
 @import "tailwindcss";
 
-/* A wide but short screen, such as a 1366x768 laptop. */
-@custom-variant short (@media (min-width: 64rem) and (max-height: 53rem));
-
 /* ── Two sides ─────────────────────────────────────────────
    Dark is the full stack developer. Crimson is the hidden side: the AI builder.
    .flip shows the opposite side of whatever the page is on.
@@ -14,11 +11,9 @@
 .flip .flip {
   --paper: #0c0b0b;
   --panel: #141211;
-  --panel-next: #1f1c1a;
   --ink: #f2ede6;
   --muted: #a39c93;
   --line: #2b2826;
-  --edge: #a39c93;
   --stop: #8e1320;
   --on-stop: #ffffff;
   color-scheme: dark;
@@ -29,11 +24,9 @@
 [data-side="other"] .flip .flip {
   --paper: #8e1320;
   --panel: #8e1320;
-  --panel-next: #8e1320;
   --ink: #ffffff;
   --muted: #f0c9cd;
   --line: rgb(240 201 205 / 0.35);
-  --edge: #f0c9cd;
   --stop: #ffffff;
   --on-stop: #8e1320;
   color-scheme: dark;
@@ -50,7 +43,6 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-panel: var(--panel);
-  --color-edge: var(--edge);
   --color-stop: var(--stop);
   --color-on-stop: var(--on-stop);
 
@@ -67,7 +59,12 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 4.5rem; /* The sticky header's height. */
+}
+/* The height of the header, where it is sticky. */
+@media (min-width: 40rem) {
+  html {
+    scroll-padding-top: 4.5rem;
+  }
 }
 
 body {
@@ -150,19 +147,91 @@ h3 {
   }
 }
 
-/* "Moved once." Two lines, as large as the screen allows: about 3.2em wide. */
-.flood-type {
-  font-size: min(calc((100vw - 2.5rem) / 3.3), 30svh, 17rem);
-  line-height: 0.88;
-  letter-spacing: -0.05em;
+/* ── The stage in "Work" ───────────────────────────────────
+   Every size of it lives here, so all five projects share them. Three text
+   sizes: the large line, the scene, and the small text around it. Fixed
+   heights: changing the project never moves the page. */
+.stage {
+  --big: min(calc((100vw - 2.5rem) / 9.4), 4.5rem); /* The longest line is about 9.2em. */
+  --text: 1.0625rem;
+  --gap: 0.75rem;
+  --bleed: 1.25rem;
+  --scene: 13.5rem;
+  --dot: 2rem;
+  --disc: 5.5rem;
+  --row: 5.5rem;
+  --flood: 60rem;
+}
+@media (min-width: 40rem) {
+  .stage {
+    --text: 1.375rem;
+    --gap: 1.5rem;
+    --scene: 17rem;
+    --dot: 3rem;
+    --disc: 10rem;
+    --row: 8rem;
+    --flood: 90rem;
+  }
+}
+@media (min-width: 64rem) {
+  .stage {
+    --text: 1.25rem;
+    --big: min(9svh, calc((100vw - 23rem) / 9.4), 5.5rem);
+    --gap: clamp(1rem, 2.6svh, 1.75rem);
+    --scene: clamp(15rem, 34svh, 22rem);
+    --disc: calc(var(--scene) * 0.63);
+  }
+}
+@media (min-width: 80rem) {
+  .stage {
+    --text: 1.5rem;
+  }
+}
+.stage-line {
+  font-size: var(--big);
+  line-height: 1;
+  letter-spacing: -0.04em;
   white-space: pre-line;
 }
+.stage-scene {
+  height: var(--scene);
+  font-size: var(--text);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
 
-/* The one large line of a backend project: two lines, the longest about 9em. */
-.line-type {
-  font-size: min(calc((100vw - 2.5rem) / 9.2), 10.5svh, 6.5rem);
-  line-height: 0.98;
-  letter-spacing: -0.04em;
+/* One history, two models. The wire has the same length to both. */
+.fork {
+  --run: min(calc(100vw - 2.5rem - var(--dot) - 6.5rem), 14rem);
+  --rise: 1.25rem;
+  margin-bottom: 0.25rem;
+  width: calc(var(--run) + var(--dot) + 5rem);
+  height: calc(var(--rise) * 2 + var(--dot));
+}
+@media (min-width: 40rem) {
+  .fork {
+    margin-bottom: 0;
+    --run: 9rem;
+    --rise: 4rem;
+    width: calc(var(--run) + var(--dot) + 6.5rem);
+  }
+}
+.fork-wire {
+  width: hypot(var(--run), var(--rise));
+  transform-origin: 0 0;
+  transform: rotate(calc(-1 * atan2(var(--rise), var(--run))));
+}
+.fork-wire[data-to="ollama"] {
+  transform: rotate(atan2(var(--rise), var(--run)));
+}
+.fork-end {
+  left: var(--run);
+}
+.fork-end[data-model="gemini"] {
+  top: 0;
+}
+.fork-end[data-model="ollama"] {
+  bottom: 0;
 }
 
 /* "How I ship": each line fits on one row on wide screens (about 13.2em). */

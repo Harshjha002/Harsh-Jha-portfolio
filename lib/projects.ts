@@ -1,17 +1,12 @@
 /**
  * Project content. Components read from this file; edit text here.
  *
- * section:
- *  - "featured"   → the Nivora Ledger case study (one entry)
- *  - "ai"         → "Now building with AI"
- *  - "also-built" → compact rows under "Also built"
+ * They show in "Work" in this order.
  *
  * status: anything unfinished must be "In progress".
  */
 
 export type ProjectStatus = "Done" | "In progress";
-
-export type ProjectSection = "featured" | "ai" | "also-built";
 
 export type PrimaryStack = "Python" | "Node.js" | "Java" | "React";
 
@@ -31,15 +26,18 @@ export type Project = {
   title: string;
   subtitle: string;
   year: string;
-  section: ProjectSection;
   status: ProjectStatus;
   primaryStack: PrimaryStack;
   /** Every technology the project really uses. */
   stack: string[];
   /** One honest line. */
   summary: string;
-  /** The one large line of the project's panel. */
-  line?: string;
+  /** The one large line of the project's stage. \n marks the line break. */
+  line: string;
+  /** The line has a second side: see twoSides in lib/profile.ts. */
+  hidden?: "work" | "ai";
+  /** What to do first, for a scene with controls. */
+  hint?: string;
   /** Extra detail lines, shown where the section has room. */
   details?: string[];
   github: string;
@@ -48,22 +46,21 @@ export type Project = {
 };
 
 export const projects: Project[] = [
-  // ─────────────────────────────────────────────────────
-  // FEATURED
   // Facts here come only from the public README:
   // https://github.com/Harshjha002/nivora-ledger
-  // ─────────────────────────────────────────────────────
   {
     slug: "nivora-ledger",
     title: "Nivora Ledger",
     subtitle: "Double-entry ledger and wallet API",
     year: "2026",
-    section: "featured",
     status: "Done",
     primaryStack: "Node.js",
     stack: ["Node.js", "Express", "MongoDB", "Zod", "JWT", "Jest", "Docker", "GitHub Actions"],
     summary:
       "A wallet API where balances are never stored. They are calculated from a permanent, double-entry ledger.",
+    line: "Sent twice.\nMoved once.",
+    hidden: "work",
+    hint: "Press Send. Then try to pay twice.",
     github: "https://github.com/Harshjha002/nivora-ledger",
     live: "https://nivora-ledger.vercel.app/api-docs/",
     caseStudy: {
@@ -110,15 +107,11 @@ export const projects: Project[] = [
     },
   },
 
-  // ─────────────────────────────────────────────────────
-  // NOW BUILDING WITH AI
-  // ─────────────────────────────────────────────────────
   {
     slug: "genai-chatbot",
     title: "GenAI Chatbot",
     subtitle: "Chat app with a switchable model provider",
     year: "2026",
-    section: "ai",
     status: "In progress",
     primaryStack: "Python",
     stack: ["Python", "Streamlit", "Gemini API", "Ollama"],
@@ -127,6 +120,9 @@ export const projects: Project[] = [
     details: [
       "Each call sends the system prompt, the history and the new question. The question and reply are saved only after a reply arrives.",
     ],
+    line: "One chat.\nTwo models.",
+    hidden: "ai",
+    hint: "Pick a question and press Send.",
     github: "https://github.com/Harshjha002/cli_chatbot_gemini_ai",
   },
 
@@ -136,7 +132,6 @@ export const projects: Project[] = [
   //   title: "",
   //   subtitle: "",
   //   year: "2027",
-  //   section: "ai",
   //   status: "In progress",
   //   primaryStack: "Python",
   //   stack: ["Python"],
@@ -144,15 +139,11 @@ export const projects: Project[] = [
   //   github: "",
   // },
 
-  // ─────────────────────────────────────────────────────
-  // ALSO BUILT
-  // ─────────────────────────────────────────────────────
   {
     slug: "nivora-finance",
     title: "Nivora Finance",
     subtitle: "Digital wallet backend",
     year: "2026",
-    section: "also-built",
     status: "Done",
     primaryStack: "Java",
     stack: ["Java", "Spring Boot", "PostgreSQL", "Redis", "Docker"],
@@ -166,7 +157,6 @@ export const projects: Project[] = [
     title: "Nivora Ask",
     subtitle: "Event-driven Q&A backend",
     year: "2026",
-    section: "also-built",
     status: "Done",
     primaryStack: "Java",
     stack: ["Java", "Spring WebFlux", "MongoDB", "Kafka"],
@@ -180,7 +170,6 @@ export const projects: Project[] = [
     title: "Nivora Wallet",
     subtitle: "Wallet transfers with the Saga pattern",
     year: "2026",
-    section: "also-built",
     status: "Done",
     primaryStack: "Java",
     stack: ["Java", "Spring Boot", "MySQL", "ShardingSphere"],
@@ -190,7 +179,3 @@ export const projects: Project[] = [
     github: "https://github.com/Harshjha002/nivora-wallet",
   },
 ];
-
-export const featuredProject = projects.find((p) => p.section === "featured")!;
-export const aiProjects = projects.filter((p) => p.section === "ai");
-export const alsoBuiltProjects = projects.filter((p) => p.section === "also-built");

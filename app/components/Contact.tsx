@@ -27,7 +27,7 @@ export default function Contact() {
       <m.div data-ending className="flip flex min-h-svh flex-col" style={{ clipPath: still ? "none" : clipPath }}>
         <Container className="flex flex-1 flex-col justify-between gap-10 pb-8 pt-10 sm:pt-24">
           <h2 id="contact-heading">
-            <FlipLine line="contact" size="ending" />
+            <FlipLine />
           </h2>
           <div>
             <ul className="flex flex-wrap items-baseline gap-x-12 gap-y-4">

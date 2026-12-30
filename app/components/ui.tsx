@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import type { Project } from "@/lib/projects";
-import FlipLine, { type HiddenLine } from "./FlipLine";
 
 /** Page column: ~1240px, left aligned. */
 export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -13,53 +11,6 @@ export function SectionHeading({ id, title }: { id: string; title: string }) {
     <h2 id={id} className="border-t-2 border-ink pt-5 text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
       {title}
     </h2>
-  );
-}
-
-/**
- * A project panel's column: what it is, its name, one line with a second side,
- * and the scene. On short screens the line moves below the scene, so the name
- * and the scene fit together. Keyboard order follows where the browser allows.
- */
-export function PanelBody({
-  id,
-  project,
-  line,
-  scene,
-  children,
-}: {
-  id: string;
-  project: Project;
-  line: HiddenLine;
-  scene: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Container className="flex flex-col [reading-flow:flex-visual]">
-      <PanelHead id={id} project={project} />
-      <p className="mb-8 mt-6 short:order-1 short:mb-0">
-        <FlipLine line={line} size="panel" />
-      </p>
-      <div className="short:mt-4">{scene}</div>
-      <div className="short:order-2">{children}</div>
-    </Container>
-  );
-}
-
-function PanelHead({ id, project }: { id: string; project: Project }) {
-  return (
-    <header>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="font-mono uppercase tracking-[0.08em] text-muted">{project.subtitle}</p>
-        <StatusLabel status={project.status} />
-      </div>
-      <h2
-        id={id}
-        className="mt-3 text-[clamp(3rem,7.5vw,6rem)] short:mt-1 short:text-[3.25rem] font-semibold leading-[0.95] tracking-[-0.04em]"
-      >
-        {project.title}
-      </h2>
-    </header>
   );
 }
 
@@ -94,19 +45,6 @@ export function ExternalLink({ href, children }: { href: string; children: React
       <span aria-hidden="true"> ↗</span>
       <span className="sr-only"> (opens in a new tab)</span>
     </a>
-  );
-}
-
-/** "In progress" is brighter than "Learning". Neither competes with a title. */
-export function StatusLabel({ status }: { status: "Done" | "In progress" | "Learning" }) {
-  if (status === "Done") return null;
-  const tone = status === "In progress" ? "border-ink text-ink" : "border-muted text-muted";
-  return (
-    <span
-      className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono uppercase tracking-[0.08em] ${tone}`}
-    >
-      {status}
-    </span>
   );
 }
 

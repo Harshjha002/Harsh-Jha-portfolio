@@ -11,17 +11,15 @@ const css = (curve: Curve) => `cubic-bezier(${curve.join(",")})`;
 export const ms = {
   /** Hover, press, a row lighting up. */
   quick: 200,
-  /** The token moving one step along the request path. */
-  hop: 230,
-  /** A message crossing to the model, or the wire swinging over. */
+  /** The token moving to the next stop of the transfer. */
+  hop: 420,
+  /** Crossing a whole scene. */
   travel: 700,
-  /** Hitting the wall at a blocked step. */
-  bump: 440,
-  /** A blocked retry spreading over the scene. */
+  /** Crimson filling a stop or the whole stage. */
   flood: 400,
-  /** Two very large words, held long enough to read. */
+  /** The two words of a blocked retry, held long enough to read. */
   read: 1200,
-  /** The one quiet preview of the chatbot waits this long before it starts. */
+  /** Coming to rest: the wire swinging over, crimson closing. */
   settle: 600,
   /** The whole page turning over. */
   page: 850,
@@ -43,8 +41,6 @@ export const spring = {
   open: { stiffness: 170, damping: 24, mass: 0.8 },
   /** The hero circle being drawn towards the hidden words. */
   pull: { stiffness: 90, damping: 19 },
-  /** The wire swinging from one model to the other. */
-  swing: { visualDuration: 0.7, bounce: 0.22 },
 };
 
 export const wait = (duration: number) => new Promise<void>((resolve) => setTimeout(resolve, duration));
