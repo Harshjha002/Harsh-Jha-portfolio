@@ -22,6 +22,8 @@ export type CaseStudy = {
   result: string[];
   /** Steps of a transfer request, in order. */
   flow: string[];
+  /** Real code, copied from the public repo at a fixed commit. */
+  code: { text: string; note: string; href: string };
 };
 
 export type Project = {
@@ -36,6 +38,8 @@ export type Project = {
   stack: string[];
   /** One honest line. */
   summary: string;
+  /** The one large line of the project's panel. */
+  line?: string;
   /** Extra detail lines, shown where the section has room. */
   details?: string[];
   github: string;
@@ -84,6 +88,25 @@ export const projects: Project[] = [
         "Write DEBIT + CREDIT",
         "Commit",
       ],
+      code: {
+        text: `const lockedAccount = await Account.findOneAndUpdate(
+  {
+    _id: fromAccount,
+    status: "ACTIVE",
+  },
+  {
+    $inc: {
+      transferVersion: 1,
+    },
+  },
+  {
+    new: true,
+    session,
+  },
+);`,
+        note: "Every transfer changes this number on the sender first, so two transfers from one account can't both use the same old balance.",
+        href: "https://github.com/Harshjha002/nivora-ledger/blob/ee970a09a10f3c61c37303820e637fc63d49a367/src/services/transaction.service.js#L326-L340",
+      },
     },
   },
 
@@ -135,6 +158,7 @@ export const projects: Project[] = [
     stack: ["Java", "Spring Boot", "PostgreSQL", "Redis", "Docker"],
     summary:
       "Wallet backend with JWT sign-in, email OTP verification, transfers and QR payments. Uses row locking and idempotency keys for transfers, and Redis for rate limiting.",
+    line: "One goes first.\nOne waits.",
     github: "https://github.com/Harshjha002/nivora-finance-backend",
   },
   {
@@ -148,6 +172,7 @@ export const projects: Project[] = [
     stack: ["Java", "Spring WebFlux", "MongoDB", "Kafka"],
     summary:
       "Q&A backend with non-blocking Spring WebFlux APIs. Kafka events update question view counts in the background.",
+    line: "Answer now.\nCount later.",
     github: "https://github.com/Harshjha002/Nivora-Ask",
   },
   {
@@ -161,6 +186,7 @@ export const projects: Project[] = [
     stack: ["Java", "Spring Boot", "MySQL", "ShardingSphere"],
     summary:
       "Wallet transfers built as a multi-step Saga that can undo completed steps, with idempotency keys, row locking and a two-database sharding setup.",
+    line: "One step fails.\nThe rest is undone.",
     github: "https://github.com/Harshjha002/nivora-wallet",
   },
 ];

@@ -18,11 +18,7 @@ export type EducationEntry = {
   institution: string;
 };
 
-export type LearningTrack = {
-  topic: string;
-  covered: string[];
-  next: string[];
-};
+export type LearningStep = { name: string; state: "Covered" | "Learning now" | "Next" };
 
 export const profile = {
   name: "Harsh Jha",
@@ -33,7 +29,7 @@ export const profile = {
 
   hero: {
     heading: "I build software where the numbers have to be right.",
-    text: "At work I use FastAPI, React and PostgreSQL. I've also built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm adding AI to that.",
+    text: "I work with FastAPI, React and PostgreSQL. I've built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm building AI into software too.",
   },
 
   /**
@@ -42,17 +38,24 @@ export const profile = {
    */
   twoSides: {
     hero: {
-      seen: "I build\nsoftware where\nthe numbers\nhave to be right.",
-      other: "I build\nwith AI where\nthe numbers\nhave to be right.",
-      /** The part of "other" that differs (it gets an underline), and what it replaces. */
-      changed: "with AI",
-      replaces: "software",
-      otherText: "Python, Gemini and local models through Ollama. Learning RAG, LangChain and LangGraph next.",
+      /** The headline in phrases of two lines. Each one turns over on its own. */
+      phrases: [
+        { seen: "I build\nsoftware where", other: "I ship\nsoftware fast." },
+        { seen: "the numbers\nhave to be right.", other: "The numbers\nare still right." },
+      ],
+      /** The words of the hidden side that get an underline. */
+      underlined: ["ship", "fast."],
+      otherText: "AI helps me move faster. I still read, test and understand the code I ship.",
     },
     work: { seen: "Every transfer balances.", other: "I sent it twice. It moved once." },
     ai: { seen: "One chat. Two models.", other: "Gemini in the cloud. Ollama on my laptop." },
-    contact: { seen: "Open to interesting conversations.", other: "Bring me a hard problem." },
+    contact: { seen: "Open to\ninteresting\nconversations.", other: "Bring me\na hard\nproblem." },
     allFound: "You found all four. You look closely. I like that.",
+  },
+
+  howIShip: {
+    lines: ["I decide how it works.", "AI helps me build it faster.", "I test it until I trust it."],
+    proof: "Nivora Ledger: 43 automated tests, including 5 transfers at once where only 1 succeeds.",
   },
 
   resume: "/assets/Resume.pdf",
@@ -100,14 +103,18 @@ export const skills: SkillGroup[] = [
     ],
   },
   { label: "Have built with", items: ["Java", "Spring Boot"] },
+  { label: "GenAI", items: ["Gemini API", "Ollama", "Streamlit"] },
   { label: "Learning", items: ["RAG", "LangChain", "LangGraph"] },
 ];
 
-export const learning: LearningTrack = {
-  topic: "LLM APIs and prompting",
-  covered: ["Neural network basics", "Tokens", "Transformers"],
-  next: ["RAG", "LangChain", "LangGraph"],
-};
+export const learningPath: LearningStep[] = [
+  { name: "Tokens", state: "Covered" },
+  { name: "Transformers", state: "Covered" },
+  { name: "Prompting", state: "Learning now" },
+  { name: "RAG", state: "Next" },
+  { name: "LangChain", state: "Next" },
+  { name: "LangGraph", state: "Next" },
+];
 
 export const education: EducationEntry[] = [
   { dates: "2024 – 2026", degree: "MCA", institution: "Jain University" },

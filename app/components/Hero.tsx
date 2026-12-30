@@ -2,7 +2,7 @@
 
 import * as m from "motion/react-m";
 import { useSpring } from "motion/react";
-import { useCallback, useEffect, useRef, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { profile } from "@/lib/profile";
 import { useSide, type Side } from "./SideProvider";
@@ -13,50 +13,69 @@ const lensRadius = (width: number) => Math.min(280, Math.max(110, width * 0.17))
 /** A tap leaves the circle open for a moment, long enough to read. */
 const TAP_OPEN_MS = 1600;
 
-/** The hero for one side. Drawn twice: the page, and the window on top of it. */
-function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
-  const { hero, twoSides, links, role, resume } = profile;
-  const Heading = copy ? "p" : "h1";
-  const other = side === "other";
-  const { seen, other: hidden, changed, replaces } = twoSides.hero;
-  const [before, rest] = (other ? hidden : seen).split(other ? changed : replaces);
-  const [lineEnd, ...after] = rest.split("\n");
-  const phrase = (
-    <span data-phrase className="underline decoration-[0.06em] underline-offset-[0.1em]">
-      {changed}
+type Phrase = 0 | 1 | 2; // two in the headline, then the small text
+
+/** The hidden words, with the ones that matter underlined. */
+function Marked({ text }: { text: string }) {
+  const { underlined } = profile.twoSides.hero;
+  return text.split(/([ \n])/).map((word, i) =>
+    (underlined as readonly string[]).includes(word) ? (
+      <span key={i} className="underline decoration-[0.06em] underline-offset-[0.1em]">
+        {word}
+      </span>
+    ) : (
+      word
+    ),
+  );
+}
+
+/** Two texts in one place. It is as large as the larger one, so nothing moves. */
+function Swap({ shown, spare }: { shown: ReactNode; spare: ReactNode }) {
+  return (
+    <span className="grid w-fit *:[grid-area:1/1]">
+      <span>{shown}</span>
+      <span aria-hidden="true" className="invisible">
+        {spare}
+      </span>
     </span>
   );
+}
+
+/**
+ * The hero. Drawn twice: the page, and the window on top of it. In the window,
+ * only the phrase it rests on is turned over. The rest says the same as the
+ * page, so its edge never cuts through two different words.
+ */
+function Face({ side, turned }: { side: Side; turned?: Phrase | null }) {
+  const { hero, twoSides, links, role, resume } = profile;
+  const copy = turned !== undefined;
+  const Heading = copy ? "p" : "h1";
+  const hiddenAt = (phrase: Phrase) => (side === "other") !== (turned === phrase);
 
   return (
     <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-10 px-5 pb-10 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
       <div>
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">{role}</p>
         <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 font-heading font-semibold">
-          {before}
-          <span data-line>
-            {!other ? (
-              <span data-replaced>{replaces}</span>
-            ) : copy ? (
-              // Takes the width of the word it replaces, so the rest of the line
-              // stays exactly where it is and no two words ever mix.
-              <span className="relative">
-                <span className="invisible">{replaces}</span>
-                <span className="absolute left-0 whitespace-nowrap">{phrase}</span>
+          {twoSides.hero.phrases.map(({ seen, other }, i) => {
+            const texts = [seen, <Marked key="other" text={other} />];
+            const hidden = hiddenAt(i as Phrase);
+            return (
+              <span key={seen} data-phrase={i} className="block w-fit">
+                {copy ? <Swap shown={texts[hidden ? 1 : 0]} spare={texts[hidden ? 0 : 1]} /> : texts[hidden ? 1 : 0]}
+                {i === 0 && !copy ? " " : null}
               </span>
-            ) : (
-              phrase
-            )}
-            {lineEnd}
-          </span>
-          {`\n${after.join("\n")}`}
+            );
+          })}
         </Heading>
       </div>
 
       <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
-        <p className="max-w-[58ch] text-lg leading-relaxed text-muted">
-          {/* With the page turned over, the resting circle reaches this text. Keeping it
-              the same in the circle means no two sentences mix. */}
-          {other || copy ? twoSides.hero.otherText : hero.text}
+        <p data-phrase={2} className="max-w-[58ch] text-lg leading-relaxed text-muted">
+          <Swap
+            shown={hiddenAt(2) ? twoSides.hero.otherText : hero.text}
+            spare={hiddenAt(2) ? hero.text : twoSides.hero.otherText}
+          />
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
           <div className="flex gap-3">
@@ -81,7 +100,7 @@ function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
 }
 
 type Point = { x: number; y: number };
-type Rest = Point & { radius: number; near: (point: Point, margin: number) => boolean };
+type Rest = Point & { radius: number; distance: (point: Point) => number };
 
 export default function Hero() {
   const { side, markFound } = useSide();
@@ -91,17 +110,16 @@ export default function Hero() {
   const closing = useRef(0);
   const pointer = useRef<Point | null>(null);
   const pulled = useRef(false);
+  /** The phrase that is turned over in the circle, if it is on one. */
+  const [turned, setTurned] = useState<Phrase | null>(0);
+  const restingOn = useRef<Phrase>(0);
   /** 0: the circle follows the pointer. 1: it rests on the hidden words. */
   const pull = useSpring(0, spring.pull);
 
-  /**
-   * Where the circle covers "with AI" and all of the word it replaces. With the
-   * page turned over, it covers the whole line instead: the words after it don't
-   * line up there, and a cut through them would mix two words.
-   */
-  const findRest = useCallback((): Rest | null => {
+  /** Where the circle covers all of a phrase, on both sides. */
+  const findRest = useCallback((phrase: Phrase): Rest | null => {
     const box = section.current?.getBoundingClientRect();
-    const words = [...(section.current?.querySelectorAll(side === "other" ? "[data-line]" : "[data-phrase], [data-replaced]") ?? [])];
+    const words = [...(section.current?.querySelectorAll(`[data-phrase="${phrase}"]`) ?? [])];
     if (!box || words.length < 2) return null;
     const rects = words.map((word) => word.getBoundingClientRect());
     const left = Math.min(...rects.map((r) => r.left)) - box.left;
@@ -112,16 +130,19 @@ export default function Hero() {
       x: (left + right) / 2,
       y: (top + bottom) / 2,
       radius: Math.hypot(right - left, bottom - top) / 2 + 6,
-      near: (point, margin) =>
-        point.x > left - margin && point.x < right + margin && point.y > top - margin && point.y < bottom + margin,
+      distance: (point) =>
+        Math.hypot(
+          Math.max(left - point.x, 0, point.x - right),
+          Math.max(top - point.y, 0, point.y - bottom),
+        ),
     };
-  }, [side]);
+  }, []);
 
-  /** Puts the circle between the pointer and the hidden words, as far as it is pulled. */
+  /** Puts the circle between the pointer and the phrase, as far as it is pulled. */
   const aim = useCallback(
     (jump = false) => {
       const at = pointer.current;
-      const rest = findRest();
+      const rest = findRest(restingOn.current);
       if (!at || !rest || !section.current) return;
       const mix = (from: number, to: number) => from + (to - from) * pull.get();
       const x = mix(at.x, rest.x);
@@ -141,7 +162,7 @@ export default function Hero() {
     const at = (delay: number, run: (rest: Rest) => void) =>
       timers.push(
         window.setTimeout(() => {
-          const rest = findRest();
+          const rest = findRest(0);
           if (touched.current || !rest) return;
           // Only while the headline is on screen.
           if (section.current!.getBoundingClientRect().bottom > window.innerHeight * 0.4) run(rest);
@@ -165,7 +186,12 @@ export default function Hero() {
     pointer.current = at;
     // Letting go takes a little more distance than being caught, so it never flickers.
     const margin = lensRadius(box.width) * (pulled.current ? 0.3 : 0.12);
-    pulled.current = findRest()?.near(at, margin) ?? false;
+    const nearest = ([0, 1, 2] as const)
+      .map((phrase) => ({ phrase, distance: findRest(phrase)?.distance(at) ?? Infinity }))
+      .reduce((a, b) => (b.distance < a.distance ? b : a));
+    pulled.current = nearest.distance < margin;
+    if (pulled.current) restingOn.current = nearest.phrase;
+    setTurned(pulled.current ? nearest.phrase : null);
     const opening = controls.isClosed();
     if (opening || still) pull.jump(pulled.current ? 1 : 0);
     else pull.set(pulled.current ? 1 : 0);
@@ -197,7 +223,7 @@ export default function Hero() {
     >
       <Face side={side} />
       <m.div aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">
-        <Face side={side === "seen" ? "other" : "seen"} copy />
+        <Face side={side} turned={turned} />
       </m.div>
     </section>
   );

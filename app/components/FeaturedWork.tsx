@@ -37,6 +37,18 @@ export default function FeaturedWork() {
               </ul>
             </LedgerRow>
           </dl>
+          <figure className="mt-6 max-w-[68ch]">
+            <pre
+              tabIndex={0}
+              aria-label="Code that locks the sender"
+              className="overflow-x-auto rounded-[4px] border border-line bg-paper p-4 font-mono text-sm leading-6 sm:p-5"
+            >
+              <code>{study.code.text}</code>
+            </pre>
+            <figcaption className="mt-4 leading-relaxed">
+              {study.code.note} <ExternalLink href={study.code.href}>See the file on GitHub</ExternalLink>
+            </figcaption>
+          </figure>
         </PanelFoot>
       </PanelBody>
     </Panel>
