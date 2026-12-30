@@ -1,30 +1,30 @@
 @import "tailwindcss";
 
-/* ── The Ledger: colour tokens ─────────────────────────────
-   Light by default; dark follows the system setting.
+/* ── Two sides ─────────────────────────────────────────────
+   White is what people see. Black is the other one.
+   .flip shows the opposite side of whatever the page is on.
    Contrast is checked by scripts/check-contrast.mjs. */
-:root {
-  --paper: #f4f7f5;
-  --ink: #14211b;
-  --muted: #55645c;
-  --line: #cfd9d3;
-  --accent: #0b6b4b;
-  --amber: #8a5a00;
-  --on-accent: #f4f7f5;
+:root,
+[data-side="other"] .flip {
+  --paper: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #595959;
+  --line: #d9d9d9;
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #14211b;
-    --ink: #f4f7f5;
-    --muted: #9db0a6;
-    --line: #34463d;
-    --accent: #5fc79b;
-    --amber: #e0a84a;
-    --on-accent: #14211b;
-    color-scheme: dark;
-  }
+[data-side="other"],
+.flip {
+  --paper: #0a0a0a;
+  --ink: #ffffff;
+  --muted: #a6a6a6;
+  --line: #333333;
+  color-scheme: dark;
+}
+
+.flip {
+  background: var(--paper);
+  color: var(--ink);
 }
 
 @theme inline {
@@ -32,9 +32,9 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
-  --color-accent: var(--accent);
-  --color-amber: var(--amber);
-  --color-on-accent: var(--on-accent);
+  --color-accent: var(--ink);
+  --color-amber: var(--ink);
+  --color-on-accent: var(--paper);
 
   --font-heading: var(--font-bricolage);
   --font-sans: var(--font-instrument);
@@ -64,14 +64,14 @@ h3 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
   border-radius: 2px;
 }
 
 ::selection {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--ink);
+  color: var(--paper);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -85,4 +85,23 @@ h3 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Hero headline: four lines that fill the first screen on any shape of window. */
+.hero-type {
+  font-size: clamp(2.6rem, min(11.4vw, 15.2svh), 10rem);
+  line-height: 0.96;
+  letter-spacing: -0.045em;
+  white-space: pre-line;
+  text-wrap: initial;
+}
+
+/* The whole page turns over from the point you pressed (see SideProvider). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  z-index: 1;
 }

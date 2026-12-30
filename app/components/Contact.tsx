@@ -1,4 +1,5 @@
 import { profile } from "@/lib/profile";
+import AllFound from "./AllFound";
 import { Container, ExternalLink, LedgerRow, SectionHeading, sectionSpacing } from "./ui";
 
 export default function Contact() {
@@ -8,7 +9,7 @@ export default function Contact() {
   return (
     <section id="contact" aria-labelledby="contact-heading" className={sectionSpacing}>
       <Container>
-        <SectionHeading id="contact-heading" number="07" label="Contact" title={contact.heading} />
+        <SectionHeading id="contact-heading" number="07" label="Contact" title={contact.heading} hidden="contact" />
 
         <dl className="mt-8 border-t border-line">
           <LedgerRow label="Email">
@@ -25,6 +26,7 @@ export default function Contact() {
             <ExternalLink href={links.linkedin.href}>linkedin.com/in/harsh-jha-85722b254</ExternalLink>
           </LedgerRow>
         </dl>
+        <AllFound />
       </Container>
     </section>
   );

@@ -20,13 +20,13 @@ export default function OpengraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#F4F7F5",
-          color: "#14211B",
+          background: "#FFFFFF",
+          color: "#0A0A0A",
           padding: "64px 72px",
         }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", fontSize: 26, color: "#55645C", letterSpacing: 2 }}>
+          <div style={{ display: "flex", fontSize: 26, color: "#595959", letterSpacing: 2 }}>
             {`${profile.name.toUpperCase()} · ${profile.role.toUpperCase()}`}
           </div>
           <div style={{ display: "flex", marginTop: 28, fontSize: 72, fontWeight: 700, lineHeight: 1.05, maxWidth: 980 }}>
@@ -34,7 +34,7 @@ export default function OpengraphImage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", borderTop: "3px solid #14211B" }}>
+        <div style={{ display: "flex", flexDirection: "column", borderTop: "3px solid #0A0A0A" }}>
           {rows.map(([type, account, amount]) => (
             <div
               key={type}
@@ -43,15 +43,15 @@ export default function OpengraphImage() {
                 justifyContent: "space-between",
                 fontSize: 28,
                 padding: "14px 0",
-                borderBottom: "1px solid #CFD9D3",
+                borderBottom: "1px solid #D9D9D9",
               }}
             >
               <span style={{ width: 260 }}>{account}</span>
-              <span style={{ width: 200, color: type === "CREDIT" ? "#0B6B4B" : "#14211B" }}>{type}</span>
+              <span style={{ width: 200, color: "#0A0A0A" }}>{type}</span>
               <span>{amount}</span>
             </div>
           ))}
-          <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "#0B6B4B" }}>
+          <div style={{ display: "flex", marginTop: 14, fontSize: 24, color: "#0A0A0A" }}>
             Balanced: debits equal credits
           </div>
         </div>

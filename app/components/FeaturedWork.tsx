@@ -1,4 +1,5 @@
 import { featuredProject } from "@/lib/projects";
+import FlipLine from "./FlipLine";
 import TransferDemo from "./TransferDemo";
 import { Container, ExternalLink, LedgerRow, SectionHeading } from "./ui";
 
@@ -11,6 +12,9 @@ export default function FeaturedWork() {
       <Container>
         <SectionHeading id="work-heading" number="01" label="Featured work" title={project.title} />
         <p className="mt-3 max-w-[60ch] text-lg text-muted">{project.summary}</p>
+        <p className="mt-10">
+          <FlipLine line="work" />
+        </p>
 
         <div className="mt-8 grid gap-10 lg:grid-cols-[3fr_2fr] lg:gap-12">
           <TransferDemo />

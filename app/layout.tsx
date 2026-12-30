@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
 import { profile } from "@/lib/profile";
+import SideProvider from "./components/SideProvider";
 import "./globals.css";
 
 // Only the weights the design uses, to keep the font files small.
@@ -49,10 +50,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F4F7F5" },
-    { media: "(prefers-color-scheme: dark)", color: "#14211B" },
-  ],
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({
@@ -65,7 +63,9 @@ export default function RootLayout({
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${plexMono.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        <SideProvider>{children}</SideProvider>
+      </body>
     </html>
   );
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { navLinks, profile } from "@/lib/profile";
+import SideSwitch from "./SideSwitch";
 import { Container } from "./ui";
 
 export default function Header() {
@@ -12,7 +13,7 @@ export default function Header() {
         Skip to content
       </a>
       {/* Mobile: name + Resume on row 1, links on row 2. From sm: one row. */}
-      <Container className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3 sm:py-4">
+      <Container className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:gap-x-6 sm:py-4">
         <Link href="/" className="mr-auto font-heading text-lg font-semibold tracking-tight">
           {profile.name}
         </Link>
@@ -27,6 +28,7 @@ export default function Header() {
             ))}
           </ul>
         </nav>
+        <SideSwitch />
         <a
           href={profile.resume}
           className="inline-flex min-h-9 items-center rounded-[4px] border border-ink px-3 text-[0.95rem] font-medium hover:bg-ink hover:text-paper"

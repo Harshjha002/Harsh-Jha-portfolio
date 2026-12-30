@@ -1,4 +1,4 @@
-import { learning } from "@/lib/profile";
+import { learning, profile } from "@/lib/profile";
 import { aiProjects } from "@/lib/projects";
 import { Container, ExternalLink, rowGrid, SectionHeading, sectionSpacing, StatusLabel } from "./ui";
 
@@ -6,7 +6,7 @@ export default function AiWork() {
   return (
     <section aria-labelledby="ai-heading" className={sectionSpacing}>
       <Container>
-        <SectionHeading id="ai-heading" number="02" label="AI work" title="Now building with AI" />
+        <SectionHeading id="ai-heading" number="02" label="AI work" title={profile.twoSides.ai.seen} hidden="ai" />
 
         <div className="mt-8 border-t border-line">
           {aiProjects.map((project) => (

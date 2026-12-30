@@ -36,6 +36,24 @@ export const profile = {
     text: "At work I use FastAPI, React and PostgreSQL. I've also built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm adding AI to that.",
   },
 
+  /**
+   * The site has two sides: what people see, and the other me.
+   * Hovering a line shows the second version. \n marks a line break.
+   */
+  twoSides: {
+    hero: {
+      seen: "I build\nsoftware where\nthe numbers\nhave to be right.",
+      other: "I break\nsoftware until\nthe numbers\nhave to be right.",
+      changed: ["break", "until"],
+      otherText:
+        "Send it twice. Send five at once. If the balance still holds, it ships.",
+    },
+    work: { seen: "Every transfer balances.", other: "I sent it twice. It moved once." },
+    ai: { seen: "Now building with AI", other: "Still learning. Still breaking it." },
+    contact: { seen: "Open to interesting conversations.", other: "Bring me something that breaks." },
+    allFound: "You found all four. You look closely. I like that.",
+  },
+
   resume: "/assets/Resume.pdf",
 
   links: {

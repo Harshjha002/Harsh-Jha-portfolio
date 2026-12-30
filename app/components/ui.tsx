@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
+import FlipLine, { type HiddenLine } from "./FlipLine";
 
-/** Page column: ~1080px, left aligned. */
+/** Page column: ~1240px, left aligned. */
 export function Container({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-auto w-full max-w-[1080px] px-5 sm:px-8 ${className}`}>{children}</div>;
+  return <div className={`mx-auto w-full max-w-[1240px] px-5 sm:px-8 ${className}`}>{children}</div>;
 }
 
 /** Numbered section heading, like a ledger folio. */
@@ -11,12 +12,15 @@ export function SectionHeading({
   number,
   label,
   title,
+  hidden,
   aside,
 }: {
   id: string;
   number: string;
   label: string;
   title: string;
+  /** Set to give the heading a second side that shows on hover, tap or Enter. */
+  hidden?: HiddenLine;
   aside?: ReactNode;
 }) {
   return (
@@ -29,9 +33,15 @@ export function SectionHeading({
         </p>
         {aside}
       </div>
-      <h2 id={id} className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-        {title}
-      </h2>
+      {hidden ? (
+        <h2 id={id} className="mt-5">
+          <FlipLine line={hidden} />
+        </h2>
+      ) : (
+        <h2 id={id} className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+          {title}
+        </h2>
+      )}
     </header>
   );
 }
@@ -70,10 +80,10 @@ export function ExternalLink({ href, children }: { href: string; children: React
   );
 }
 
-/** Amber is reserved for "In progress"; "Learning" uses the muted ink. */
+/** "In progress" is solid; "Learning" is an outline. */
 export function StatusLabel({ status }: { status: "Done" | "In progress" | "Learning" }) {
   if (status === "Done") return null;
-  const tone = status === "In progress" ? "border-amber text-amber" : "border-muted text-muted";
+  const tone = status === "In progress" ? "border-ink bg-ink text-paper" : "border-muted text-muted";
   return (
     <span
       className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${tone}`}
