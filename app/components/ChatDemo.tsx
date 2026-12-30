@@ -22,7 +22,10 @@ type Stage = "idle" | "lift" | "join" | "out" | "thinking" | "back" | "failed";
 
 type Point = { x: number; y: number };
 /** Measured places in the diagram, in its own pixels. */
-type Places = { slot: Point; exit: Point; history: Point; models: Record<Provider, Point> };
+type Places = { small: boolean; slot: Point; exit: Point; history: Point; models: Record<Provider, Point> };
+
+/** On phones the pill gets a little smaller, to fit its place in the message. */
+const SLOT_SCALE = 0.76;
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
@@ -98,7 +101,9 @@ export default function ChatDemo() {
     const { slot, exit, history: saved, models } = places;
     const inside = (x: number) => Math.max(x, pillHalf.current); // never past the left edge
     if (along === 0 && up < 1) {
-      return { x: inside(mix(liftFrom.current.x, slot.x, up)), y: mix(liftFrom.current.y, slot.y, up) };
+      // On phones it goes to the left first, clear of the model boxes, then up.
+      const [across, rise] = places.small ? [clamp(up * 2), clamp(up * 2 - 1)] : [up, up];
+      return { x: inside(mix(liftFrom.current.x, slot.x, across)), y: mix(liftFrom.current.y, slot.y, rise) };
     }
     // Out of (or into) its place in the message first, then along the wire.
     const place = returning.current ? saved : slot;
@@ -112,8 +117,11 @@ export default function ChatDemo() {
   const pillX = useTransform(() => pillAt().x);
   const pillY = useTransform(() => pillAt().y);
   // Near the model the pill gets smaller, as if the box takes it in.
-  const pillScale = useTransform(travel, [0, 0.72, 1], [1, 1, 0.35]);
-  const pillOpacity = useTransform(travel, [0, 0.86, 1], [1, 1, 0]);
+  // On phones there is no room for words there: they shrink into the dot below.
+  const small = places?.small ?? false;
+  const crossing = useTransform(travel, small ? [0, 0.3, 1] : [0, 0.72, 1], small ? [1, 0.08, 0.08] : [1, 1, 0.35]);
+  const pillScale = useTransform(() => crossing.get() * (small ? mix(1, SLOT_SCALE, clamp(lift.get() * 2)) : 1));
+  const pillOpacity = useTransform(travel, small ? [0.2, 0.3, 1] : [0, 0.86, 1], small ? [1, 0, 0] : [1, 1, 0]);
 
   const status = stage === "failed" ? failure[provider] : sharedHistoryNote(provider, history);
   const moving = stage === "lift" || stage === "join" || stage === "out" || stage === "back";
@@ -252,6 +260,7 @@ export default function ChatDemo() {
         };
       };
       setPlaces({
+        small: window.innerWidth < 640,
         slot: middle(slotRef.current!),
         exit: middle(slotRef.current!, 1),
         history: middle(historyRef.current!),
@@ -264,13 +273,34 @@ export default function ChatDemo() {
   }, []);
 
   useLayoutEffect(() => {
-    pillHalf.current = pillRef.current!.offsetWidth / 2;
+    pillHalf.current = (pillRef.current!.offsetWidth / 2) * (places?.small ? SLOT_SCALE : 1);
   }, [carried, places]);
 
   // The newest message stays at the bottom. Lines share one height, so none is cut.
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    if (!log) return;
+    // Open at the start of a message: whole messages from the newest up, as many
+    // as fit. Extra space goes above the first of them.
+    const messages = [...log.children] as HTMLElement[];
+    messages.forEach((message) => (message.style.marginTop = ""));
+    let from = messages.length;
+    let height = 0;
+    // Exact heights: rounded ones add up to a cut line. A covered panel is scaled.
+    const scale = log.getBoundingClientRect().height / log.offsetHeight || 1;
+    const heightOf = (message: HTMLElement) => message.getBoundingClientRect().height / scale;
+    while (from > 0 && height + heightOf(messages[from - 1]) <= log.clientHeight + 0.5) {
+      height += heightOf(messages[--from]);
+    }
+    if (from === messages.length) {
+      const newest = messages[from - 1];
+      log.scrollTop = newest.getBoundingClientRect().top - log.getBoundingClientRect().top + log.scrollTop;
+      return;
+    }
+    if (from > 0) messages[from].style.marginTop = `${Math.max(0, log.clientHeight - height)}px`;
+    // Not scrollHeight: that includes the distance the new reply still has to slide.
+    const above = messages.slice(0, from).reduce((sum, message) => sum + heightOf(message), 0);
+    log.scrollTop = from > 0 ? above : 0;
   }, [history, places]);
 
   useEffect(() => {
@@ -329,10 +359,10 @@ export default function ChatDemo() {
         role="log"
         aria-label="Chat history"
         tabIndex={0}
-        className="mt-1 flex h-[calc(var(--unit)*7)] flex-col overflow-y-auto sm:h-[calc(var(--unit)*8)] lg:mt-3 lg:h-[calc(var(--unit)*10)] short:mt-1 short:h-[calc(var(--unit)*8)]"
+        className="mt-1 flex h-[calc(var(--unit)*7)] flex-col overflow-y-auto [overflow-anchor:none] **:transition-none sm:h-[calc(var(--unit)*8)] lg:mt-3 lg:h-[calc(var(--unit)*10)] short:mt-1 short:h-[calc(var(--unit)*8)]"
       >
         {history.length === 0 && (
-          <p className="mt-auto font-heading text-xl/(--unit) font-semibold tracking-[-0.02em] text-muted sm:text-[1.75rem]/[calc(var(--unit)*2)] lg:text-4xl/[calc(var(--unit)*2)]">
+          <p className="mt-auto max-w-[9em] font-heading text-[2.75rem]/[calc(var(--unit)*2)] font-semibold tracking-[-0.035em] sm:text-6xl/[calc(var(--unit)*3)] lg:text-[5rem]/[calc(var(--unit)*4)]">
             Pick a question and press Send.
           </p>
         )}
@@ -428,6 +458,14 @@ export default function ChatDemo() {
             ))}
           </m.div>
         </fieldset>
+
+        {/* On phones a small dot makes the crossing, behind the boxes. */}
+        <m.span
+          aria-hidden="true"
+          data-dot
+          style={{ x: pillX, y: pillY }}
+          className={`pointer-events-none absolute -left-2.5 -top-2.5 -z-5 h-5 w-5 rounded-full bg-ink ring-4 ring-panel sm:hidden ${stage === "out" || stage === "back" ? "" : "invisible"}`}
+        />
 
         {/* The question itself, on its way. */}
         <m.div

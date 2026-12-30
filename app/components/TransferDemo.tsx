@@ -580,6 +580,11 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
       {/* Ledger */}
       {/* A fixed height, so the panel never grows under the visitor. On wide
           screens it takes exactly the height the request path leaves. */}
+      {entries.length === 0 ? (
+        <p className="flex h-[19rem] items-center font-heading text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.035em] lg:col-start-2 lg:row-start-3 lg:h-auto lg:text-6xl short:text-5xl">
+          Press Send. Then try to pay twice.
+        </p>
+      ) : (
       <div
         ref={ledgerRef}
         role="region"
@@ -598,14 +603,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
             </tr>
           </thead>
           <tbody>
-            {entries.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="py-5 font-sans text-muted">
-                  Send a transfer to see both sides of the entry.
-                </td>
-              </tr>
-            ) : (
-              entries.map((e) => {
+            {entries.map((e) => {
                 const state = rows[e.txn] ?? "posted";
                 const look =
                   state === "reserved"
@@ -637,8 +635,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
                     <td className="text-right tabular-nums">{formatRupees(e.paise)}</td>
                   </tr>
                 );
-              })
-            )}
+              })}
           </tbody>
           <tfoot className="sticky bottom-0 bg-panel">
             <tr className="*:border-t *:border-ink *:pt-2">
@@ -661,6 +658,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
           </tfoot>
         </table>
       </div>
+      )}
 
       {/* The blocked retry, floating over the whole scene. It never takes a press. */}
       <div
