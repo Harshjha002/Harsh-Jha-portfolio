@@ -39,7 +39,7 @@ export function SectionHeading({
 /** Two-column ledger row: label on the left, detail on the right. Stacks on mobile. */
 export function LedgerRow({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid gap-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr] sm:gap-8">
+    <div className={rowGrid}>
       <dt className="font-mono text-sm uppercase tracking-[0.1em] text-muted">{label}</dt>
       <dd className="max-w-[68ch] leading-relaxed">{children}</dd>
     </div>
@@ -70,11 +70,21 @@ export function ExternalLink({ href, children }: { href: string; children: React
   );
 }
 
+/** Amber is reserved for "In progress"; "Learning" uses the muted ink. */
 export function StatusLabel({ status }: { status: "Done" | "In progress" | "Learning" }) {
   if (status === "Done") return null;
+  const tone = status === "In progress" ? "border-amber text-amber" : "border-muted text-muted";
   return (
-    <span className="inline-block rounded-[4px] border border-amber px-2 py-0.5 font-mono text-xs uppercase tracking-[0.1em] text-amber">
+    <span
+      className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono text-xs uppercase tracking-[0.1em] ${tone}`}
+    >
       {status}
     </span>
   );
 }
+
+/** Spacing shared by every section after the featured one. */
+export const sectionSpacing = "py-14 sm:py-16";
+
+/** Grid for a ledger row: left column for dates/labels, right for detail. */
+export const rowGrid = "grid gap-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr] sm:gap-8";
