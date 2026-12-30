@@ -1,7 +1,9 @@
 "use client";
 
 import * as m from "motion/react-m";
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useSpring } from "motion/react";
+import { useCallback, useEffect, useRef, type PointerEvent } from "react";
+import { spring } from "@/lib/motion";
 import { profile } from "@/lib/profile";
 import { useSide, type Side } from "./SideProvider";
 import { buttonStyles, ExternalLink } from "./ui";
@@ -16,28 +18,45 @@ function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
   const { hero, twoSides, links, role, resume } = profile;
   const Heading = copy ? "p" : "h1";
   const other = side === "other";
-  const [before, after] = twoSides.hero.other.split(twoSides.hero.changed);
+  const { seen, other: hidden, changed, replaces } = twoSides.hero;
+  const [before, rest] = (other ? hidden : seen).split(other ? changed : replaces);
+  const [lineEnd, ...after] = rest.split("\n");
+  const phrase = (
+    <span data-phrase className="underline decoration-[0.06em] underline-offset-[0.1em]">
+      {changed}
+    </span>
+  );
 
   return (
     <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-10 px-5 pb-10 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
       <div>
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">{role}</p>
         <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 font-heading font-semibold">
-          {other ? (
-            <>
-              {before}
-              <span data-phrase className="underline decoration-[0.06em] underline-offset-[0.1em]">{twoSides.hero.changed}</span>
-              {after}
-            </>
-          ) : (
-            twoSides.hero.seen
-          )}
+          {before}
+          <span data-line>
+            {!other ? (
+              <span data-replaced>{replaces}</span>
+            ) : copy ? (
+              // Takes the width of the word it replaces, so the rest of the line
+              // stays exactly where it is and no two words ever mix.
+              <span className="relative">
+                <span className="invisible">{replaces}</span>
+                <span className="absolute left-0 whitespace-nowrap">{phrase}</span>
+              </span>
+            ) : (
+              phrase
+            )}
+            {lineEnd}
+          </span>
+          {`\n${after.join("\n")}`}
         </Heading>
       </div>
 
       <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
         <p className="max-w-[58ch] text-lg leading-relaxed text-muted">
-          {other ? twoSides.hero.otherText : hero.text}
+          {/* With the page turned over, the resting circle reaches this text. Keeping it
+              the same in the circle means no two sentences mix. */}
+          {other || copy ? twoSides.hero.otherText : hero.text}
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
           <div className="flex gap-3">
@@ -61,59 +80,104 @@ function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
   );
 }
 
+type Point = { x: number; y: number };
+type Rest = Point & { radius: number; near: (point: Point, margin: number) => boolean };
+
 export default function Hero() {
   const { side, markFound } = useSide();
   const { clipPath, controls, still } = useLens();
   const section = useRef<HTMLElement>(null);
-  const hidden = useRef<HTMLDivElement>(null);
   const touched = useRef(false);
   const closing = useRef(0);
+  const pointer = useRef<Point | null>(null);
+  const pulled = useRef(false);
+  /** 0: the circle follows the pointer. 1: it rests on the hidden words. */
+  const pull = useSpring(0, spring.pull);
 
-  // Once, on load: the window passes over the headline by itself to show it is there.
+  /**
+   * Where the circle covers "with AI" and all of the word it replaces. With the
+   * page turned over, it covers the whole line instead: the words after it don't
+   * line up there, and a cut through them would mix two words.
+   */
+  const findRest = useCallback((): Rest | null => {
+    const box = section.current?.getBoundingClientRect();
+    const words = [...(section.current?.querySelectorAll(side === "other" ? "[data-line]" : "[data-phrase], [data-replaced]") ?? [])];
+    if (!box || words.length < 2) return null;
+    const rects = words.map((word) => word.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left)) - box.left;
+    const right = Math.max(...rects.map((r) => r.right)) - box.left;
+    const top = Math.min(...rects.map((r) => r.top)) - box.top;
+    const bottom = Math.max(...rects.map((r) => r.bottom)) - box.top;
+    return {
+      x: (left + right) / 2,
+      y: (top + bottom) / 2,
+      radius: Math.hypot(right - left, bottom - top) / 2 + 6,
+      near: (point, margin) =>
+        point.x > left - margin && point.x < right + margin && point.y > top - margin && point.y < bottom + margin,
+    };
+  }, [side]);
+
+  /** Puts the circle between the pointer and the hidden words, as far as it is pulled. */
+  const aim = useCallback(
+    (jump = false) => {
+      const at = pointer.current;
+      const rest = findRest();
+      if (!at || !rest || !section.current) return;
+      const mix = (from: number, to: number) => from + (to - from) * pull.get();
+      const x = mix(at.x, rest.x);
+      const y = mix(at.y, rest.y);
+      if (jump) controls.place(x, y);
+      else controls.follow(x, y);
+      controls.size(mix(lensRadius(section.current.offsetWidth), rest.radius));
+    },
+    [controls, findRest, pull],
+  );
+  useEffect(() => pull.on("change", () => aim()), [pull, aim]);
+
+  // Once, on load: the circle passes over the headline by itself to show it is there.
   useEffect(() => {
     if (still) return;
     const timers: number[] = [];
-    const at = (ms: number, run: (box: DOMRect) => void) =>
+    const at = (delay: number, run: (rest: Rest) => void) =>
       timers.push(
         window.setTimeout(() => {
-          const box = section.current?.getBoundingClientRect();
+          const rest = findRest();
+          if (touched.current || !rest) return;
           // Only while the headline is on screen.
-          if (touched.current || !box) return;
-          if (box.bottom > window.innerHeight * 0.4) run(box);
+          if (section.current!.getBoundingClientRect().bottom > window.innerHeight * 0.4) run(rest);
           else controls.size(0);
-        }, ms),
+        }, delay),
       );
-    // It comes to rest with the whole hidden phrase inside, then closes.
-    // If the page has been turned over already, the phrase is not hidden any more.
-    const overPhrase = (box: DOMRect, run: (x: number, y: number, half: number) => void) => {
-      const words = hidden.current?.querySelector("[data-phrase]")?.getBoundingClientRect();
-      if (!words) return controls.size(0);
-      run(words.left - box.left + words.width / 2, words.top - box.top + words.height / 2, words.width / 2);
-    };
-    at(900, (box) =>
-      overPhrase(box, (x, y, half) => {
-        controls.place(x - half, y - half * 0.6);
-        controls.size(Math.max(lensRadius(box.width), half * 1.15));
-      }),
-    );
-    at(1250, (box) => overPhrase(box, (x, y) => controls.follow(x, y)));
+    at(900, (rest) => {
+      controls.place(rest.x - rest.radius * 0.8, rest.y - rest.radius * 0.4);
+      controls.size(rest.radius);
+    });
+    at(1250, (rest) => controls.follow(rest.x, rest.y));
     at(3000, () => controls.size(0));
     return () => timers.forEach(clearTimeout);
-  }, [still, controls]);
+  }, [still, controls, findRest]);
 
   function move(e: PointerEvent<HTMLElement>) {
     touched.current = true;
     clearTimeout(closing.current);
     const box = e.currentTarget.getBoundingClientRect();
-    const px = e.clientX - box.left;
-    const py = e.clientY - box.top;
-    if (controls.isClosed()) controls.place(px, py);
-    else controls.follow(px, py);
-    controls.size(lensRadius(box.width));
+    const at = { x: e.clientX - box.left, y: e.clientY - box.top };
+    pointer.current = at;
+    // Letting go takes a little more distance than being caught, so it never flickers.
+    const margin = lensRadius(box.width) * (pulled.current ? 0.3 : 0.12);
+    pulled.current = findRest()?.near(at, margin) ?? false;
+    const opening = controls.isClosed();
+    if (opening || still) pull.jump(pulled.current ? 1 : 0);
+    else pull.set(pulled.current ? 1 : 0);
+    aim(opening);
     markFound("hero");
   }
 
-  const close = () => controls.size(0);
+  const close = () => {
+    pointer.current = null;
+    pulled.current = false;
+    controls.size(0);
+  };
   const closeSoon = () => {
     clearTimeout(closing.current);
     closing.current = window.setTimeout(close, TAP_OPEN_MS);
@@ -129,10 +193,10 @@ export default function Hero() {
       onPointerLeave={(e) => (e.pointerType === "mouse" ? close() : closeSoon())}
       onPointerUp={(e) => e.pointerType !== "mouse" && closeSoon()}
       onPointerCancel={close}
-      className="relative grid lg:min-h-[calc(100svh-4.5rem)] touch-pan-y overflow-hidden"
+      className="relative grid touch-pan-y lg:min-h-[calc(100svh-4.5rem)] overflow-hidden"
     >
       <Face side={side} />
-      <m.div ref={hidden} aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">
+      <m.div aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">
         <Face side={side === "seen" ? "other" : "seen"} copy />
       </m.div>
     </section>

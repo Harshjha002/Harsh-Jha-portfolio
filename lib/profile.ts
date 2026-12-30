@@ -44,8 +44,9 @@ export const profile = {
     hero: {
       seen: "I build\nsoftware where\nthe numbers\nhave to be right.",
       other: "I build\nwith AI where\nthe numbers\nhave to be right.",
-      /** The part of "other" that differs. It gets an underline. */
+      /** The part of "other" that differs (it gets an underline), and what it replaces. */
       changed: "with AI",
+      replaces: "software",
       otherText: "Python, Gemini and local models through Ollama. Learning RAG, LangChain and LangGraph next.",
     },
     work: { seen: "Every transfer balances.", other: "I sent it twice. It moved once." },

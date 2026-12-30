@@ -17,6 +17,8 @@ export const ms = {
   travel: 700,
   /** Hitting the wall at a blocked step. */
   bump: 440,
+  /** The one quiet preview of the chatbot waits this long before it starts. */
+  settle: 600,
   /** The whole page turning over. */
   page: 850,
 } as const;
@@ -35,6 +37,8 @@ export const spring = {
   follow: { stiffness: 420, damping: 38, mass: 0.7 },
   /** A circle opening or closing. */
   open: { stiffness: 170, damping: 24, mass: 0.8 },
+  /** The hero circle being drawn towards the hidden words. */
+  pull: { stiffness: 90, damping: 19 },
   /** The wire swinging from one model to the other. */
   swing: { visualDuration: 0.7, bounce: 0.22 },
 };
