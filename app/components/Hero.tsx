@@ -19,14 +19,14 @@ function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
   const [before, after] = twoSides.hero.other.split(twoSides.hero.changed);
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-8 px-5 pb-8 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
+    <div className="mx-auto flex h-full w-full max-w-[1240px] flex-col justify-between gap-10 px-5 pb-10 pt-6 sm:px-8 sm:pb-10 lg:pt-8">
       <div>
         <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">{role}</p>
         <Heading id={copy ? undefined : "hero-heading"} className="hero-type mt-4 font-heading font-semibold">
           {other ? (
             <>
               {before}
-              <span className="underline decoration-[0.06em] underline-offset-[0.1em]">{twoSides.hero.changed}</span>
+              <span data-phrase className="underline decoration-[0.06em] underline-offset-[0.1em]">{twoSides.hero.changed}</span>
               {after}
             </>
           ) : (
@@ -36,7 +36,7 @@ function Face({ side, copy = false }: { side: Side; copy?: boolean }) {
       </div>
 
       <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
-        <p className="min-h-[5.1em] max-w-[58ch] text-lg leading-relaxed text-muted sm:min-h-0">
+        <p className="max-w-[58ch] text-lg leading-relaxed text-muted">
           {other ? twoSides.hero.otherText : hero.text}
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
@@ -65,6 +65,7 @@ export default function Hero() {
   const { side, markFound } = useSide();
   const { clipPath, controls, still } = useLens();
   const section = useRef<HTMLElement>(null);
+  const hidden = useRef<HTMLDivElement>(null);
   const touched = useRef(false);
   const closing = useRef(0);
 
@@ -82,13 +83,21 @@ export default function Hero() {
           else controls.size(0);
         }, ms),
       );
-    at(900, (box) => {
-      controls.place(box.width * 0.04, box.height * 0.2);
-      controls.size(lensRadius(box.width));
-    });
-    at(1250, (box) => controls.follow(box.width * 0.24, box.height * 0.2));
-    at(1950, (box) => controls.follow(box.width * 0.42, box.height * 0.34));
-    at(2900, () => controls.size(0));
+    // It comes to rest with the whole hidden phrase inside, then closes.
+    // If the page has been turned over already, the phrase is not hidden any more.
+    const overPhrase = (box: DOMRect, run: (x: number, y: number, half: number) => void) => {
+      const words = hidden.current?.querySelector("[data-phrase]")?.getBoundingClientRect();
+      if (!words) return controls.size(0);
+      run(words.left - box.left + words.width / 2, words.top - box.top + words.height / 2, words.width / 2);
+    };
+    at(900, (box) =>
+      overPhrase(box, (x, y, half) => {
+        controls.place(x - half, y - half * 0.6);
+        controls.size(Math.max(lensRadius(box.width), half * 1.15));
+      }),
+    );
+    at(1250, (box) => overPhrase(box, (x, y) => controls.follow(x, y)));
+    at(3000, () => controls.size(0));
     return () => timers.forEach(clearTimeout);
   }, [still, controls]);
 
@@ -120,10 +129,10 @@ export default function Hero() {
       onPointerLeave={(e) => (e.pointerType === "mouse" ? close() : closeSoon())}
       onPointerUp={(e) => e.pointerType !== "mouse" && closeSoon()}
       onPointerCancel={close}
-      className="relative grid min-h-[calc(100svh-4.5rem)] touch-pan-y overflow-hidden"
+      className="relative grid lg:min-h-[calc(100svh-4.5rem)] touch-pan-y overflow-hidden"
     >
       <Face side={side} />
-      <m.div aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">
+      <m.div ref={hidden} aria-hidden="true" inert style={{ clipPath }} className="flip pointer-events-none absolute inset-0 grid">
         <Face side={side === "seen" ? "other" : "seen"} copy />
       </m.div>
     </section>
