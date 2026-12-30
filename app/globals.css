@@ -172,8 +172,20 @@ h3 {
   letter-spacing: -0.02em;
 }
 
+/* The main skills. The longest word, PostgreSQL, spans a phone (about 5.7em). */
+.skill-type {
+  font-size: clamp(3rem, min(calc((100vw - 2.5rem) / 5.9), 10vw), 8.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+@media (max-width: 40rem) {
+  .skill-type {
+    font-size: calc((100vw - 2.5rem) / 5.9);
+  }
+}
+
 .step-type {
-  font-size: clamp(2.5rem, 7vw, 5.5rem);
+  font-size: clamp(1.875rem, 7vw, 5.5rem);
   line-height: 1.05;
   letter-spacing: -0.025em;
 }
