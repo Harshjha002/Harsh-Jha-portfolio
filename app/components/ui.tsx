@@ -7,43 +7,12 @@ export function Container({ children, className = "" }: { children: ReactNode; c
   return <div className={`mx-auto w-full max-w-[1240px] px-5 sm:px-8 ${className}`}>{children}</div>;
 }
 
-/** Numbered section heading, like a ledger folio. */
-export function SectionHeading({
-  id,
-  number,
-  label,
-  title,
-  hidden,
-  aside,
-}: {
-  id: string;
-  number: string;
-  label: string;
-  title: string;
-  /** Set to give the heading a second side that shows on hover, tap or Enter. */
-  hidden?: HiddenLine;
-  aside?: ReactNode;
-}) {
+/** The heading of a plain section. */
+export function SectionHeading({ id, title }: { id: string; title: string }) {
   return (
-    <header className="border-t-2 border-ink pt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <p className="font-mono text-sm uppercase tracking-[0.12em] text-muted">
-          <span className="text-ink">{number}</span>
-          <span aria-hidden="true"> · </span>
-          {label}
-        </p>
-        {aside}
-      </div>
-      {hidden ? (
-        <h2 id={id} className="mt-5">
-          <FlipLine line={hidden} />
-        </h2>
-      ) : (
-        <h2 id={id} className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
-          {title}
-        </h2>
-      )}
-    </header>
+    <h2 id={id} className="border-t-2 border-ink pt-5 text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+      {title}
+    </h2>
   );
 }
 
@@ -141,8 +110,8 @@ export function StatusLabel({ status }: { status: "Done" | "In progress" | "Lear
   );
 }
 
-/** Spacing shared by every section after the featured one. */
-export const sectionSpacing = "py-9 sm:py-11";
+/** Spacing shared by every plain section. */
+export const sectionSpacing = "py-16 sm:py-20 lg:py-28";
 
 /** Grid for a ledger row: left column for dates/labels, right for detail. */
-export const rowGrid = "grid gap-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr] sm:gap-8";
+const rowGrid = "grid gap-1 border-b border-line py-5 sm:grid-cols-[11rem_1fr] sm:gap-8";

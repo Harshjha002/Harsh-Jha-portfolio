@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { navLinks, profile } from "@/lib/profile";
+import HeaderShell from "./HeaderShell";
 import ScrollProgress from "./ScrollProgress";
 import SideSwitch from "./SideSwitch";
 import { Container } from "./ui";
@@ -8,7 +9,7 @@ export default function Header() {
   return (
     <>
       {/* Sticky from sm up; on mobile it scrolls away. */}
-      <header className="relative z-20 border-b border-line bg-paper sm:sticky sm:top-0">
+      <HeaderShell className="relative z-20 border-b border-line bg-paper sm:sticky sm:top-0">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:bg-paper focus:px-3 focus:py-2"
@@ -40,7 +41,7 @@ export default function Header() {
             <span className="sr-only"> (PDF)</span>
           </a>
         </Container>
-      </header>
+      </HeaderShell>
       {/* Outside the header, so its colour can react to whatever is under it. */}
       <ScrollProgress />
     </>

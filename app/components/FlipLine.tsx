@@ -14,6 +14,13 @@ const sizes = {
     text: "px-4 py-7 sm:px-6 sm:py-9",
     mark: "h-8 w-8 lg:h-11 lg:w-11",
   },
+  /** Hero size, for the end of the page. */
+  ending: {
+    button: "hero-type border-0! -mx-5 w-[calc(100%+2.5rem)]! sm:-mx-8 sm:w-[calc(100%+4rem)]!",
+    // The first line is short, so the mark sits beside it and takes no width.
+    text: "relative px-5 py-3 sm:px-8 sm:py-5",
+    mark: "absolute right-5 top-4 sm:right-8 h-9 w-9 sm:h-14 sm:w-14 lg:top-6 lg:h-20 lg:w-20",
+  },
   panel: {
     button: "text-[1.625rem] leading-[1.1] tracking-[-0.025em] sm:text-[2rem] lg:text-4xl lg:leading-[1.1]",
     text: "px-4 py-4 sm:px-5",
