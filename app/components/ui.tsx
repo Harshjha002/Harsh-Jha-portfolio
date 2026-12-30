@@ -102,10 +102,10 @@ export function ExternalLink({ href, children }: { href: string; children: React
   );
 }
 
-/** "In progress" is solid; "Learning" is an outline. */
+/** "In progress" is brighter than "Learning". Neither competes with a title. */
 export function StatusLabel({ status }: { status: "Done" | "In progress" | "Learning" }) {
   if (status === "Done") return null;
-  const tone = status === "In progress" ? "border-ink bg-ink text-paper" : "border-muted text-muted";
+  const tone = status === "In progress" ? "border-ink text-ink" : "border-muted text-muted";
   return (
     <span
       className={`inline-block rounded-[4px] border px-2 py-0.5 font-mono uppercase tracking-[0.08em] ${tone}`}

@@ -11,17 +11,32 @@ export type HiddenLine = "work" | "ai" | "contact";
 const sizes = {
   large: {
     button: "text-[2rem] leading-[1.02] tracking-[-0.035em] sm:text-5xl lg:text-[4rem]",
-    text: "block px-4 py-7 [grid-area:1/1] sm:px-6 sm:py-9",
+    text: "px-4 py-7 sm:px-6 sm:py-9",
+    mark: "h-8 w-8 lg:h-11 lg:w-11",
   },
   panel: {
     button: "text-[1.625rem] leading-[1.1] tracking-[-0.025em] sm:text-[2rem]",
-    text: "block px-4 py-4 [grid-area:1/1] sm:px-5",
+    text: "px-4 py-4 sm:px-5",
+    mark: "h-6 w-6",
   },
 };
 
+/** The same half-turned circle as the switch in the header: there is another side. */
+function Mark({ size, turned }: { size: string; turned: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`block shrink-0 overflow-hidden rounded-full border-2 border-ink transition-transform ${size} ${turned ? "rotate-180" : ""}`}
+    >
+      <span className="block h-full w-1/2 bg-ink" />
+    </span>
+  );
+}
+
 /** One large line with a second side. It opens from where the pointer enters. */
 export default function FlipLine({ line, size = "large" }: { line: HiddenLine; size?: keyof typeof sizes }) {
-  const { button, text } = sizes[size];
+  const { button, mark } = sizes[size];
+  const text = `flex items-center justify-between gap-6 [grid-area:1/1] ${sizes[size].text}`;
   const { side, markFound } = useSide();
   const { clipPath, controls } = useLens();
   const [open, setOpen] = useState(false);
@@ -64,9 +79,11 @@ export default function FlipLine({ line, size = "large" }: { line: HiddenLine; s
     >
       <span className={text} aria-hidden={open}>
         {front}
+        <Mark size={mark} turned={false} />
       </span>
       <m.span aria-hidden={!open} style={{ clipPath }} className={`flip ${text}`}>
         {back}
+        <Mark size={mark} turned />
       </m.span>
     </button>
   );

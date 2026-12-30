@@ -351,7 +351,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
   /* ── View ───────────────────────────────────────────── */
 
   return (
-    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-2">
       {/* Controls (mobile: first) */}
       <div className="lg:col-start-2 lg:row-start-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink pb-3">
@@ -370,7 +370,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
               autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="min-h-11 w-28 rounded-[4px] border border-ink bg-paper px-3 font-mono"
+              className="min-h-11 w-28 rounded-[4px] max-sm:grow border border-ink bg-paper px-3 font-mono"
             />
             <button type="submit" className={buttonStyles.primary}>
               Send transfer
@@ -379,7 +379,7 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
               type="button"
               onClick={retry}
               disabled={!hasSent}
-              className={`${buttonStyles.secondary} disabled:cursor-not-allowed disabled:border-line disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted`}
+              className={`${buttonStyles.secondary} max-sm:w-full disabled:cursor-not-allowed disabled:border-line disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted`}
             >
               Retry same request
             </button>
@@ -442,7 +442,9 @@ export default function TransferDemo({ flow }: { flow: string[] }) {
                     aria-hidden="true"
                     className="relative flex h-6 w-9 shrink-0 items-center justify-center"
                   >
-                    <span className="h-2.5 w-2.5 border border-muted bg-panel" />
+                    <span
+                      className={`h-2.5 w-2.5 border ${state === "stopped" ? "border-on-stop bg-on-stop" : "border-muted bg-panel"}`}
+                    />
                     <span
                       className={`absolute h-2.5 w-2.5 bg-ink transition-opacity ${
                         lit && state === "passed" ? "opacity-100" : "opacity-0"
