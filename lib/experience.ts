@@ -15,7 +15,7 @@ export const experience: ExperienceEntry[] = [
     company: "Airtech Solutions",
     location: "Navi Mumbai",
     summary:
-      "ERP for quotations, contracts, serial-level stock and rental billing. Built with AI-assisted development.",
+      "ERP for quotations, contracts, serial-level stock and rental billing.",
     stack: ["FastAPI", "React", "TypeScript", "PostgreSQL"],
   },
   {

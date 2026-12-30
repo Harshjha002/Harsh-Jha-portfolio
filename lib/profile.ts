@@ -108,6 +108,7 @@ export const skills: SkillGroup[] = [
 ];
 
 export const learningPath: LearningStep[] = [
+  { name: "Neural networks", state: "Covered" },
   { name: "Tokens", state: "Covered" },
   { name: "Transformers", state: "Covered" },
   { name: "Prompting", state: "Learning now" },
