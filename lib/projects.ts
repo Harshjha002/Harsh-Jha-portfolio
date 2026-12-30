@@ -1,262 +1,167 @@
-export type ProjectCategory =
-  | "Backend"
-  | "Full-Stack"
-  | "Frontend"
-  | "Automation";
-
-export type PrimaryStack = "Node.js" | "Java" | "React" | "Next.js";
-
-export type Project = {
-  id: number;
-
-  year: string;
-
-  title: string;
-
-  subtitle: string;
-
-  category: ProjectCategory;
-
-  primaryStack: PrimaryStack;
-
-  github: string;
-
-  live: string;
-
-  shortDescription: string;
-
-  description: string;
-
-  highlights: string[];
-
-  tech: {
-    backend: string[];
-    frontend: string[];
-    database: string[];
-    devops: string[];
-  };
-};
-
 /**
- * =========================================================
- * PROJECTS
- * =========================================================
+ * Project content. Components read from this file; edit text here.
  *
- * IMPORTANT:
- * The FIRST project in this array is the one shown by default
- * (Portfolio.tsx uses activeProject = 0 on load). Keep your
- * strongest / most relevant project first — currently Nivora
- * Ledger (Node.js), to match the Node-focused resume and hero.
+ * section:
+ *  - "featured"   → the Nivora Ledger case study (one entry)
+ *  - "ai"         → "Now building with AI"
+ *  - "also-built" → compact rows under "Also built"
  *
- * The UI automatically handles:
- * - Tabs
- * - Project switching
- * - Auto slider
- * - Tech stack
- * - Categories
- *
- * You normally DON'T need to touch Portfolio.tsx.
+ * status: anything unfinished must be "In progress".
  */
 
+export type ProjectStatus = "Done" | "In progress";
+
+export type ProjectSection = "featured" | "ai" | "also-built";
+
+export type PrimaryStack = "Python" | "Node.js" | "Java" | "React";
+
+export type CaseStudy = {
+  problem: string;
+  approach: string;
+  hardest: string;
+  result: string[];
+  /** Steps of a transfer request, in order. */
+  flow: string[];
+};
+
+export type Project = {
+  slug: string;
+  title: string;
+  subtitle: string;
+  year: string;
+  section: ProjectSection;
+  status: ProjectStatus;
+  primaryStack: PrimaryStack;
+  /** Every technology the project really uses. */
+  stack: string[];
+  /** One honest line. */
+  summary: string;
+  /** Extra detail lines, shown where the section has room. */
+  details?: string[];
+  github: string;
+  live?: string;
+  caseStudy?: CaseStudy;
+};
+
 export const projects: Project[] = [
-  // =======================================================
-  // 01 — NIVORA LEDGER (featured — Node.js)
-  // =======================================================
-
+  // ─────────────────────────────────────────────────────
+  // FEATURED
+  // Facts here come only from the public README:
+  // https://github.com/Harshjha002/nivora-ledger
+  // ─────────────────────────────────────────────────────
   {
-    id: 4,
-
-    year: "2026",
-
+    slug: "nivora-ledger",
     title: "Nivora Ledger",
-
-    subtitle: "Node.js Ledger & Wallet Service",
-
-    category: "Backend",
-
+    subtitle: "Double-entry ledger and wallet API",
+    year: "2026",
+    section: "featured",
+    status: "Done",
     primaryStack: "Node.js",
-
+    stack: ["Node.js", "Express", "MongoDB", "Zod", "JWT", "Jest", "Docker", "GitHub Actions"],
+    summary:
+      "A wallet API where balances are never stored. They are calculated from a permanent, double-entry ledger.",
     github: "https://github.com/Harshjha002/nivora-ledger",
-
     live: "https://nivora-ledger.vercel.app/api-docs/",
-
-    shortDescription:
-      "Production-grade fintech ledger backend with concurrency-safe, idempotent fund transfers and zero-overdraft guarantees under simultaneous load.",
-
-    description:
-      "Built a double-entry, append-only ledger backend using Node.js, Express, and MongoDB, with balances derived from immutable entries to eliminate balance drift by construction. Implemented concurrency-safe, idempotent fund transfers using MongoDB transactions and account-level locking/versioning, administrator-authorized transaction reversal with atomic compensating entries, and secured operations with JWT authentication, HTTP-only cookies, token blacklisting, and Zod validation. Covered by a 43-test Jest/Supertest suite and deployed via Docker with GitHub Actions CI/CD.",
-
-    highlights: [
-      "Double-Entry Ledger",
-      "Idempotent Transfers",
-      "Concurrency Control",
-      "JWT Authentication",
-      "Token Blacklisting",
-      "Zod Validation",
-      "Rate Limiting",
-      "43-Test Suite",
-      "Docker",
-      "GitHub Actions",
-    ],
-
-    tech: {
-      backend: ["Node.js", "Express", "Zod", "JWT"],
-
-      frontend: [],
-
-      database: ["MongoDB"],
-
-      devops: ["Docker", "GitHub Actions", "GHCR"],
+    caseStudy: {
+      problem:
+        "Many wallet projects keep a mutable balance field. Under concurrent requests it can drift, it leaves no audit trail, and a failure halfway through a transfer is hard to recover from.",
+      approach:
+        "Every transfer writes a debit and a credit in one MongoDB transaction, so both happen or neither does. Entries are never edited. Each request carries a unique key, so a retry can't move money twice.",
+      hardest:
+        "Two transfers from the same account at the same moment can both read the old balance and both pass the funds check. Each transfer increments a transferVersion field on the sender inside the transaction, which makes MongoDB serialise concurrent transfers from that account.",
+      result: [
+        "43 automated tests (Jest and Supertest) against a MongoDB replica set in memory.",
+        "One test fires 5 full-balance transfers from one account at once: exactly 1 succeeds and the balance never goes negative.",
+        "Another test retries a transfer with the same key and checks the balance is unchanged.",
+        "GitHub Actions runs lint and tests on every push, and publishes a Docker image from main.",
+      ],
+      flow: [
+        "Auth: JWT + blacklist check",
+        "Validate body (Zod)",
+        "Idempotency-Key seen? Return cached result",
+        "Start transaction, lock sender (transferVersion)",
+        "Check balance from ledger",
+        "Write DEBIT + CREDIT",
+        "Commit",
+      ],
     },
   },
 
-  // =======================================================
-  // 02 — NIVORA FINANCE
-  // =======================================================
-
+  // ─────────────────────────────────────────────────────
+  // NOW BUILDING WITH AI
+  // ─────────────────────────────────────────────────────
   {
-    id: 1,
-
+    slug: "genai-chatbot",
+    title: "GenAI Chatbot",
+    subtitle: "Chat app with a switchable model provider",
     year: "2026",
+    section: "ai",
+    status: "In progress",
+    primaryStack: "Python",
+    stack: ["Python", "Streamlit", "Gemini API", "Ollama"],
+    summary:
+      "Chat with Gemini or local models through Ollama. Keeps chat history and runs on the web or in the command line.",
+    github: "https://github.com/Harshjha002/cli_chatbot_gemini_ai",
+  },
 
+  // RAG project slot (February). Uncomment and fill in when it exists.
+  // {
+  //   slug: "rag-project",
+  //   title: "",
+  //   subtitle: "",
+  //   year: "2027",
+  //   section: "ai",
+  //   status: "In progress",
+  //   primaryStack: "Python",
+  //   stack: ["Python"],
+  //   summary: "",
+  //   github: "",
+  // },
+
+  // ─────────────────────────────────────────────────────
+  // ALSO BUILT
+  // ─────────────────────────────────────────────────────
+  {
+    slug: "nivora-finance",
     title: "Nivora Finance",
-
-    subtitle: "Production-Grade Digital Wallet Backend",
-
-    category: "Backend",
-
+    subtitle: "Digital wallet backend",
+    year: "2026",
+    section: "also-built",
+    status: "Done",
     primaryStack: "Java",
-
+    stack: ["Java", "Spring Boot", "PostgreSQL", "Redis", "Docker"],
+    summary:
+      "Wallet backend with JWT sign-in, email OTP verification, transfers and QR payments. Uses row locking and idempotency keys for transfers, and Redis for rate limiting.",
     github: "https://github.com/Harshjha002/nivora-finance-backend",
-
-    live: "",
-
-    shortDescription:
-      "Production-grade fintech backend powering secure wallet management, digital payments, and concurrency-safe financial transactions.",
-
-    description:
-      "Built a production-ready digital wallet backend using Java and Spring Boot featuring JWT authentication, OTP verification, wallet management, secure money transfers, QR payments, Redis rate limiting, pessimistic locking, idempotency keys, Docker deployment, and CI/CD with GitHub Actions.",
-
-    highlights: [
-      "JWT Authentication",
-      "OTP Verification",
-      "Wallet Management",
-      "Money Transfer",
-      "QR Payments",
-      "Redis Rate Limiting",
-      "REST APIs",
-      "Pessimistic Locking",
-      "Idempotency Keys",
-      "Docker",
-      "GitHub Actions",
-    ],
-
-    tech: {
-      backend: ["Java", "Spring Boot", "Spring Security", "Spring Data JPA"],
-
-      frontend: [],
-
-      database: ["PostgreSQL", "Redis"],
-
-      devops: ["Docker", "GitHub Actions", "AWS"],
-    },
   },
-
-  // =======================================================
-  // 03 — NIVORA ASK
-  // =======================================================
-
   {
-    id: 2,
-
-    year: "2026",
-
+    slug: "nivora-ask",
     title: "Nivora Ask",
-
-    subtitle: "Reactive Event-Driven Q&A Platform",
-
-    category: "Backend",
-
-    primaryStack: "Java",
-
-    github: "https://github.com/Harshjha002/Nivora-Ask",
-
-    live: "",
-
-    shortDescription:
-      "Reactive backend platform designed for scalable discussions, asynchronous messaging, and high-performance search.",
-
-    description:
-      "Developed a fully reactive backend using Spring WebFlux, MongoDB, Apache Kafka, and Elasticsearch. Designed an event-driven architecture with non-blocking APIs, asynchronous processing, and scalable search indexing.",
-
-    highlights: [
-      "Spring WebFlux",
-      "Reactive Programming",
-      "Apache Kafka",
-      "MongoDB",
-      "Elasticsearch",
-      "REST APIs",
-      "Event Driven Architecture",
-      "Async Processing",
-      "Full Text Search",
-    ],
-
-    tech: {
-      backend: ["Java", "Spring WebFlux", "Reactive APIs"],
-
-      frontend: [],
-
-      database: ["MongoDB", "Elasticsearch"],
-
-      devops: ["Apache Kafka"],
-    },
-  },
-
-  // =======================================================
-  // 04 — NIVORA WALLET
-  // =======================================================
-
-  {
-    id: 3,
-
+    subtitle: "Event-driven Q&A backend",
     year: "2026",
-
-    title: "Nivora Wallet",
-
-    subtitle: "Fault-Tolerant Wallet Transaction System",
-
-    category: "Backend",
-
+    section: "also-built",
+    status: "Done",
     primaryStack: "Java",
-
+    stack: ["Java", "Spring WebFlux", "MongoDB", "Kafka"],
+    summary:
+      "Q&A backend with non-blocking Spring WebFlux APIs. Kafka events update question view counts in the background.",
+    github: "https://github.com/Harshjha002/Nivora-Ask",
+  },
+  {
+    slug: "nivora-wallet",
+    title: "Nivora Wallet",
+    subtitle: "Wallet transfers with the Saga pattern",
+    year: "2026",
+    section: "also-built",
+    status: "Done",
+    primaryStack: "Java",
+    stack: ["Java", "Spring Boot", "MySQL", "ShardingSphere"],
+    summary:
+      "Wallet transfers built as a multi-step Saga that can undo completed steps, with idempotency keys, row locking and a two-database sharding setup.",
     github: "https://github.com/Harshjha002/nivora-wallet",
-
-    live: "",
-
-    shortDescription:
-      "Fault-tolerant backend built to guarantee exactly-once wallet transfers, protecting against duplicate transactions, failures, and race conditions.",
-
-    description:
-      "Built a wallet transaction backend using Java and Spring Boot that implements the Saga pattern for multi-step debit/credit workflows, idempotency keys to prevent duplicate processing, database-level locking for concurrency control, and basic database sharding via ShardingSphere for scalability.",
-
-    highlights: [
-      "Idempotent Transactions",
-      "Saga Pattern",
-      "Async Processing",
-      "Concurrency Control",
-      "Failure Handling",
-      "Database Sharding",
-      "Spring Data JPA",
-    ],
-
-    tech: {
-      backend: ["Java", "Spring Boot", "Spring Data JPA", "Lombok"],
-
-      frontend: [],
-
-      database: ["MySQL", "ShardingSphere"],
-
-      devops: [],
-    },
   },
 ];
+
+export const featuredProject = projects.find((p) => p.section === "featured")!;
+export const aiProjects = projects.filter((p) => p.section === "ai");
+export const alsoBuiltProjects = projects.filter((p) => p.section === "also-built");

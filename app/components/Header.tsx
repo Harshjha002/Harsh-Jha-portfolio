@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { navLinks, profile } from "@/lib/profile";
+import { Container } from "./ui";
+
+export default function Header() {
+  return (
+    <header className="border-b border-line">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-10 focus:bg-paper focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      {/* Mobile: name + Resume on row 1, links on row 2. From sm: one row. */}
+      <Container className="flex flex-wrap items-center gap-x-8 gap-y-2 py-3 sm:py-4">
+        <Link href="/" className="mr-auto font-heading text-lg font-semibold tracking-tight">
+          {profile.name}
+        </Link>
+        <nav aria-label="Main" className="order-last w-full sm:order-0 sm:w-auto">
+          <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[0.95rem]">
+            {navLinks.map((link) => (
+              <li key={link.href}>
+                <a href={link.href} className="inline-block py-2 hover:text-accent">
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <a
+          href={profile.resume}
+          className="inline-flex min-h-9 items-center rounded-[4px] border border-ink px-3 text-[0.95rem] font-medium hover:bg-ink hover:text-paper"
+        >
+          Resume
+          <span className="sr-only"> (PDF)</span>
+        </a>
+      </Container>
+    </header>
+  );
+}
