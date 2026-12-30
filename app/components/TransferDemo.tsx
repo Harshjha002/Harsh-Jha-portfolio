@@ -1,43 +1,49 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { formatRupees, parsePaise } from "@/lib/money";
 import { buttonStyles } from "./ui";
 
 /*
  * A browser-only simulation of a double-entry transfer with an
- * idempotency key. All money is integer paise; no floating point.
+ * idempotency key, drawn as a token travelling the request flow.
+ *
+ * Correctness first: every press is decided synchronously against the
+ * book (a ref), exactly as a server would. The animation only shows the
+ * result. A press during a run snaps that run to its end state first, so
+ * nothing is lost, doubled or reordered. All money is integer paise.
+ *
+ * There is no colour to lean on, so shape carries the meaning: a retry
+ * stops on a solid row, a rejected request on an outlined one, pending
+ * rows are grey and tagged, and written rows are full ink.
  */
 
 type AccountId = "A" | "B";
 type EntryType = "DEBIT" | "CREDIT";
-
-type Entry = {
-  txn: number;
-  account: AccountId;
-  type: EntryType;
-  paise: number;
+type Entry = { txn: number; account: AccountId; type: EntryType; paise: number };
+type RowState = "reserved" | "pending" | "posted";
+type StepState = "idle" | "passed" | "stopped" | "rejected";
+type Status = { tone: "ok" | "info" | "error"; text: string };
+type Book = {
+  entries: Entry[];
+  processed: Record<string, number>; // key → txn
+  last: { key: string; paise: number; txn: number } | null;
 };
-
-type Request = { key: string; paise: number; txn: number };
+type Run =
+  | { id: number; kind: "send"; txn: number; paise: number; status: Status }
+  | { id: number; kind: "stop"; stopAt: number; tone: "stopped" | "rejected"; status: Status };
 
 const OPENING: Record<AccountId, number> = { A: 500_000, B: 100_000 }; // ₹5,000.00 and ₹1,000.00
-const AMOUNT_PATTERN = /^\d{1,7}(\.\d{1,2})?$/;
 
-/** "250.5" → 25050. Returns null for anything that isn't a positive amount with ≤2 decimals. */
-function parsePaise(input: string): number | null {
-  const value = input.trim();
-  if (!AMOUNT_PATTERN.test(value)) return null;
-  const [rupees, fraction = ""] = value.split(".");
-  const paise = Number(rupees) * 100 + Number(fraction.padEnd(2, "0"));
-  return paise > 0 ? paise : null;
-}
+// Zero-based indexes into the flow (01–07).
+const VALIDATE = 1;
+const IDEMPOTENCY = 2;
+const BALANCE = 4;
+const WRITE = 5;
+const COMMIT = 6;
 
-/** 25050 → "₹250.50", grouped Indian style. Integer maths only. */
-function formatRupees(paise: number): string {
-  const rupees = Math.floor(paise / 100).toLocaleString("en-IN");
-  const rest = String(paise % 100).padStart(2, "0");
-  return `₹${rupees}.${rest}`;
-}
+const HOP_MS = 230;
+const TOKEN = 36;
 
 function newKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -46,85 +52,316 @@ function newKey(): string {
 
 const shortKey = (key: string) => `${key.slice(0, 8)}…`;
 
-export default function TransferDemo() {
+const balanceOf = (entries: Entry[], account: AccountId) =>
+  entries.reduce(
+    (sum, e) => (e.account !== account ? sum : e.type === "CREDIT" ? sum + e.paise : sum - e.paise),
+    OPENING[account],
+  );
+
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Counts a displayed number to its new value (whole paise each frame). */
+function useCountUp(target: number) {
+  const [shown, setShown] = useState(target);
+  const current = useRef(target);
+  useEffect(() => {
+    const from = current.current;
+    if (from === target) return;
+    const instant = prefersReducedMotion();
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const p = instant ? 1 : Math.min(1, (now - start) / 450);
+      const value = p === 1 ? target : Math.round(from + (target - from) * (1 - (1 - p) ** 3));
+      current.current = value;
+      setShown(value);
+      if (p < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+  return shown;
+}
+
+export default function TransferDemo({ flow }: { flow: string[] }) {
   const inputId = useId();
   const [amount, setAmount] = useState("250");
   const [entries, setEntries] = useState<Entry[]>([]);
-  const [processed, setProcessed] = useState<Record<string, number>>({}); // key → txn
-  const [lastSuccess, setLastSuccess] = useState<Request | null>(null);
-  const [status, setStatus] = useState<{ tone: "ok" | "info" | "error"; text: string } | null>(null);
+  const [rows, setRows] = useState<Record<number, RowState>>({});
+  const [steps, setSteps] = useState<StepState[]>(() => flow.map(() => "idle"));
+  const [hasSent, setHasSent] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
 
-  const balance = (account: AccountId) =>
-    entries.reduce(
-      (sum, e) => (e.account !== account ? sum : e.type === "CREDIT" ? sum + e.paise : sum - e.paise),
-      OPENING[account],
-    );
+  const book = useRef<Book>({ entries: [], processed: {}, last: null });
+  const run = useRef<Run | null>(null);
+  const runSeq = useRef(0);
+  const scrolled = useRef(false);
 
-  const totalDebits = entries.filter((e) => e.type === "DEBIT").reduce((s, e) => s + e.paise, 0);
-  const totalCredits = entries.filter((e) => e.type === "CREDIT").reduce((s, e) => s + e.paise, 0);
+  const railRef = useRef<HTMLDivElement>(null);
+  const tokenRef = useRef<HTMLSpanElement>(null);
+  const slotRefs = useRef<(HTMLElement | null)[]>([]); // 0 = A, 1–7 = steps, 8 = B
+  const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const tokenY = useRef(0);
 
-  function send(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const paise = parsePaise(amount);
-    if (paise === null) {
-      setStatus({ tone: "error", text: "Enter a positive amount with up to 2 decimals, e.g. 250 or 99.50." });
+  // Only committed (posted) rows count towards balances and totals.
+  const posted = entries.filter((e) => rows[e.txn] === "posted");
+  const balanceA = useCountUp(balanceOf(posted, "A"));
+  const balanceB = useCountUp(balanceOf(posted, "B"));
+  const totalDebits = posted.filter((e) => e.type === "DEBIT").reduce((s, e) => s + e.paise, 0);
+  const totalCredits = posted.filter((e) => e.type === "CREDIT").reduce((s, e) => s + e.paise, 0);
+  const shownDebits = useCountUp(totalDebits);
+  const shownCredits = useCountUp(totalCredits);
+
+  /* ── Token geometry ─────────────────────────────────── */
+
+  const slotY = (slot: number) => {
+    const rail = railRef.current!.getBoundingClientRect();
+    const el = slotRefs.current[slot]!.getBoundingClientRect();
+    return el.top - rail.top + el.height / 2 - TOKEN / 2;
+  };
+
+  const placeToken = (y: number) => {
+    const token = tokenRef.current;
+    if (!token) return;
+    token.getAnimations().forEach((a) => a.cancel());
+    token.style.transform = `translateY(${y}px)`;
+    token.style.opacity = "1";
+    tokenY.current = y;
+  };
+
+  const animateToken = async (keyframes: Keyframe[], duration: number, easing = "cubic-bezier(.4,0,.2,1)") => {
+    const token = tokenRef.current;
+    if (!token) return;
+    const anim = token.animate(keyframes, { duration, easing, fill: "forwards" });
+    try {
+      await anim.finished;
+      const last = keyframes[keyframes.length - 1];
+      if (last.transform) token.style.transform = String(last.transform);
+      if (last.opacity !== undefined) token.style.opacity = String(last.opacity);
+      anim.cancel();
+    } catch {
+      // Cancelled by a newer press; that press has already placed the token.
+    }
+  };
+
+  const moveTo = async (y: number, duration = HOP_MS) => {
+    const from = tokenY.current;
+    tokenY.current = y;
+    await animateToken([{ transform: `translateY(${from}px)` }, { transform: `translateY(${y}px)` }], duration);
+  };
+
+  // Keep the resting token on Account A when the layout changes.
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const observer = new ResizeObserver(() => {
+      if (!run.current) placeToken(slotY(0));
+    });
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, []);
+
+  /* ── Runs ───────────────────────────────────────────── */
+
+  const lightUpTo = (count: number, last?: StepState) =>
+    flow.map((_, i): StepState => (i < count ? "passed" : i === count && last ? last : "idle"));
+
+  /** Snap the current run to its end state. */
+  const finishCurrent = () => {
+    const current = run.current;
+    if (!current) return;
+    run.current = null;
+    if (current.kind === "send") {
+      setRows((r) => ({ ...r, [current.txn]: "posted" }));
+      setSteps(lightUpTo(flow.length));
+    } else {
+      setSteps(lightUpTo(current.stopAt, current.tone));
+    }
+    setStatus(current.status);
+    placeToken(slotY(0));
+  };
+
+  /** On small screens, bring status + path into view once, gently. */
+  const revealPath = () => {
+    if (scrolled.current || prefersReducedMotion()) return;
+    scrolled.current = true;
+    const top = statusRef.current!.getBoundingClientRect().top;
+    const bottom = railRef.current!.getBoundingClientRect().bottom;
+    const margin = 12;
+    // Keep clear of the sticky header, using the same space as anchor links.
+    const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || margin;
+    if (top >= clear && bottom <= window.innerHeight - margin) return;
+    const fits = bottom - top + clear + margin <= window.innerHeight;
+    const delta = fits && bottom > window.innerHeight - margin ? bottom - window.innerHeight + margin : top - clear;
+    window.scrollBy({ top: delta, behavior: "smooth" });
+  };
+
+  const play = async (next: Run) => {
+    run.current = next;
+    const alive = () => run.current?.id === next.id;
+    setSteps(flow.map(() => "idle"));
+
+    if (prefersReducedMotion()) {
+      finishCurrent(); // shows the end state, no movement
       return;
     }
-    if (paise > balance("A")) {
-      setStatus({
-        tone: "error",
-        text: `Rejected: Account A only has ${formatRupees(balance("A"))}. Nothing written.`,
+    revealPath();
+    placeToken(slotY(0));
+
+    if (next.kind === "send") {
+      setStatus({ tone: "info", text: `Sending ${formatRupees(next.paise)} from A to B…` });
+      for (let step = 0; step < flow.length; step++) {
+        await moveTo(slotY(step + 1));
+        if (!alive()) return;
+        setSteps(lightUpTo(step + 1));
+        if (step === WRITE) {
+          setRows((r) => ({ ...r, [next.txn]: "pending" }));
+          await wait(280);
+        } else if (step === COMMIT) {
+          setRows((r) => ({ ...r, [next.txn]: "posted" })); // both balances change together
+          await wait(320);
+        }
+        if (!alive()) return;
+      }
+      await moveTo(slotY(8), 280);
+      if (!alive()) return;
+      setStatus(next.status);
+      await wait(600);
+      if (!alive()) return;
+      await animateToken([{ opacity: 1 }, { opacity: 0 }], 200);
+      if (!alive()) return;
+      run.current = null;
+      tokenY.current = slotY(0);
+      await animateToken(
+        [
+          { transform: `translateY(${tokenY.current}px)`, opacity: 0 },
+          { transform: `translateY(${tokenY.current}px)`, opacity: 1 },
+        ],
+        200,
+      );
+      return;
+    }
+
+    // Stop runs: travel to the step before the stop, bump into it, return.
+    for (let step = 0; step < next.stopAt; step++) {
+      await moveTo(slotY(step + 1));
+      if (!alive()) return;
+      setSteps(lightUpTo(step + 1));
+    }
+    const rail = railRef.current!.getBoundingClientRect();
+    const wall = stepRefs.current[next.stopAt]!.getBoundingClientRect().top - rail.top - TOKEN;
+    setSteps(lightUpTo(next.stopAt, next.tone));
+    const from = tokenY.current;
+    tokenY.current = wall - 6;
+    await animateToken(
+      [
+        { transform: `translateY(${from}px)`, offset: 0, easing: "cubic-bezier(.5,0,1,.5)" },
+        { transform: `translateY(${wall + 2}px)`, offset: 0.45, easing: "cubic-bezier(0,.5,.5,1)" },
+        { transform: `translateY(${wall - 14}px)`, offset: 0.75, easing: "ease-in-out" },
+        { transform: `translateY(${wall - 6}px)`, offset: 1 },
+      ],
+      440,
+      "linear",
+    );
+    if (!alive()) return;
+    setStatus(next.status);
+    await wait(450);
+    if (!alive()) return;
+    await moveTo(slotY(0), 520);
+    if (alive()) run.current = null;
+  };
+
+  /* ── Presses: decided here, synchronously ───────────── */
+
+  function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    finishCurrent();
+    const id = ++runSeq.current;
+    const b = book.current;
+    const paise = parsePaise(amount);
+
+    if (paise === null) {
+      void play({
+        id,
+        kind: "stop",
+        stopAt: VALIDATE,
+        tone: "rejected",
+        status: { tone: "error", text: "Enter a positive amount with up to 2 decimals, e.g. 250 or 99.50." },
+      });
+      return;
+    }
+    const available = balanceOf(b.entries, "A");
+    if (paise > available) {
+      void play({
+        id,
+        kind: "stop",
+        stopAt: BALANCE,
+        tone: "rejected",
+        status: { tone: "error", text: `Rejected: Account A only has ${formatRupees(available)}. Nothing written.` },
       });
       return;
     }
 
     const key = newKey();
-    const txn = (lastSuccess?.txn ?? 0) + 1;
-    setEntries((prev) => [
-      ...prev,
+    const txn = (b.last?.txn ?? 0) + 1;
+    b.entries = [
+      ...b.entries,
       { txn, account: "A", type: "DEBIT", paise },
       { txn, account: "B", type: "CREDIT", paise },
-    ]);
-    setProcessed((prev) => ({ ...prev, [key]: txn }));
-    setLastSuccess({ key, paise, txn });
-    setStatus({
-      tone: "ok",
-      text: `Transfer ${txn} written: ${formatRupees(paise)} from A to B, key ${shortKey(key)}`,
+    ];
+    b.processed = { ...b.processed, [key]: txn };
+    b.last = { key, paise, txn };
+
+    // Reserve the rows now (no shift later); they appear at step 06.
+    setEntries(b.entries);
+    setRows((r) => ({ ...r, [txn]: "reserved" }));
+    setHasSent(true);
+    void play({
+      id,
+      kind: "send",
+      txn,
+      paise,
+      status: { tone: "ok", text: `Transfer ${txn} written: ${formatRupees(paise)} from A to B, key ${shortKey(key)}` },
     });
   }
 
   function retry() {
-    if (!lastSuccess) return;
+    finishCurrent();
+    const last = book.current.last;
+    if (!last) return;
     // Repeats the last successful request with its original key and amount.
-    // A real server looks the key up before doing any work.
-    if (processed[lastSuccess.key] !== undefined) {
-      setStatus({ tone: "info", text: "Same key, so no new rows. Original result returned." });
-    }
+    // The server looks the key up before doing any work.
+    const txn = book.current.processed[last.key];
+    if (txn === undefined) return;
+    void play({
+      id: ++runSeq.current,
+      kind: "stop",
+      stopAt: IDEMPOTENCY,
+      tone: "stopped",
+      status: {
+        tone: "info",
+        text: `Already done. Nothing moved twice. Key ${shortKey(last.key)} returned transfer ${txn}.`,
+      },
+    });
   }
 
-  const statusColor =
-    status?.tone === "error" ? "font-medium text-ink" : status?.tone === "ok" ? "text-accent" : "text-ink";
+  const statusColor = status?.tone === "error" ? "font-medium text-ink" : "text-ink";
+
+  /* ── View ───────────────────────────────────────────── */
 
   return (
-    <div className="border border-ink">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink px-4 py-3">
-        <h3 className="font-heading text-lg font-semibold">Try a transfer</h3>
-        <p className="font-mono text-sm text-muted">Simulation, runs in your browser</p>
-      </div>
-
-      <div className="space-y-5 p-4">
-        {/* Balances */}
-        <dl className="grid grid-cols-2 gap-3 font-mono text-sm">
-          {(["A", "B"] as const).map((account) => (
-            <div key={account} className="border-b border-line pb-2">
-              <dt className="text-muted">Account {account}</dt>
-              <dd className="mt-1 text-base text-ink">{formatRupees(balance(account))}</dd>
-            </div>
-          ))}
-        </dl>
-
-        {/* Controls */}
-        <form onSubmit={send} className="space-y-3" noValidate>
+    <div className="grid gap-x-12 gap-y-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      {/* Controls (mobile: first) */}
+      <div className="lg:col-start-2 lg:row-start-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-ink pb-3">
+          <h3 className="font-heading text-xl font-semibold">Try a transfer</h3>
+          <p className="font-mono text-sm text-muted">Simulation, runs in your browser</p>
+        </div>
+        <form onSubmit={send} className="mt-4 space-y-3" noValidate>
           <label htmlFor={inputId} className="block text-sm font-medium">
             Amount to send from A to B (₹)
           </label>
@@ -136,7 +373,7 @@ export default function TransferDemo() {
               autoComplete="off"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="min-h-11 w-32 rounded-[4px] border border-ink bg-paper px-3 font-mono text-base"
+              className="min-h-11 w-28 rounded-[4px] border border-ink bg-paper px-3 font-mono text-base"
             />
             <button type="submit" className={buttonStyles.primary}>
               Send transfer
@@ -144,76 +381,198 @@ export default function TransferDemo() {
             <button
               type="button"
               onClick={retry}
-              disabled={!lastSuccess}
+              disabled={!hasSent}
               className={`${buttonStyles.secondary} disabled:cursor-not-allowed disabled:border-line disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted`}
             >
               Retry same request
             </button>
           </div>
         </form>
+      </div>
 
-        {/* One message area with a fixed height (two lines), so the table never moves. */}
-        <p
-          role="status"
-          aria-live="polite"
-          className={`h-12 overflow-hidden text-sm leading-6 ${status ? statusColor : "text-muted"}`}
-        >
-          {status?.text ?? "Each transfer gets a new key. Send one, then retry it."}
-        </p>
+      {/* One message area with a fixed height (two lines), so nothing moves. */}
+      <p
+        ref={statusRef}
+        role="status"
+        aria-live="polite"
+        className={`h-12 overflow-hidden text-sm leading-6 lg:col-start-2 lg:row-start-2 ${status ? statusColor : "text-muted"}`}
+      >
+        {status?.text ?? "Each transfer gets a new key. Send one, then retry it."}
+      </p>
 
-        {/* Ledger */}
-        <table className="w-full border-collapse font-mono text-sm">
-          <caption className="sr-only">Ledger entries for this simulation</caption>
-          <thead>
-            <tr className="border-b border-ink text-left text-muted">
-              <th scope="col" className="w-8 py-2 pr-2 font-normal">#</th>
-              <th scope="col" className="py-2 pr-2 font-normal">Account</th>
-              <th scope="col" className="py-2 pr-2 font-normal">Type</th>
-              <th scope="col" className="py-2 text-right font-normal">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {entries.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="py-5 font-sans text-muted">
-                  Send a transfer to see both sides of the entry.
-                </td>
-              </tr>
-            ) : (
-              entries.map((e, i) => (
-                <tr
-                  key={`${e.txn}-${e.type}`}
-                  className={e.type === "CREDIT" || i === entries.length - 1 ? "border-b border-line" : ""}
+      {/* Request path with the token */}
+      <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
+        <h3 className="font-heading text-xl font-semibold">Request path</h3>
+        <p className="mt-1 text-sm text-muted">POST /v1/api/transaction, in order.</p>
+
+        <div ref={railRef} className="relative mt-5">
+          <span aria-hidden="true" className="absolute bottom-[18px] left-[17px] top-[18px] w-0.5 bg-line" />
+
+          <Account label="Account A" paise={balanceA} slotRef={(el) => {
+              slotRefs.current[0] = el;
+            }} />
+
+          <ol aria-label="Request flow" className="my-2">
+            {flow.map((step, i) => {
+              const state = steps[i];
+              const lit = state !== "idle";
+              return (
+                <li
+                  key={step}
+                  ref={(el) => {
+                    stepRefs.current[i] = el;
+                  }}
+                  className={`relative flex items-start gap-3 py-1 text-sm leading-5 ${
+                    state === "stopped" ? "text-paper" : ""
+                  }`}
                 >
-                  <td className="py-2 pr-2 text-muted">{e.type === "DEBIT" ? e.txn : ""}</td>
-                  <td className="py-2 pr-2">Account {e.account}</td>
-                  <td className={`py-2 pr-2 ${e.type === "CREDIT" ? "text-accent" : ""}`}>{e.type}</td>
-                  <td className="py-2 text-right tabular-nums">{formatRupees(e.paise)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-ink">
-              <th scope="row" colSpan={3} className="pt-2 text-left font-normal text-muted">
-                Total debits
-              </th>
-              <td className="pt-2 text-right tabular-nums">{formatRupees(totalDebits)}</td>
-            </tr>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] bg-ink transition-opacity duration-150 ${
+                      state === "stopped" ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-y-0 -right-1 left-0 rounded-[4px] border-2 border-ink bg-paper transition-opacity duration-150 ${
+                      state === "rejected" ? "opacity-100" : "opacity-0"
+                    }`}
+                  />
+                  <span
+                    ref={(el) => {
+                      slotRefs.current[i + 1] = el;
+                    }}
+                    aria-hidden="true"
+                    className="relative flex h-5 w-9 shrink-0 items-center justify-center"
+                  >
+                    <span className="h-2.5 w-2.5 border border-muted bg-paper" />
+                    <span
+                      className={`absolute h-2.5 w-2.5 bg-ink transition-opacity duration-150 ${
+                        lit && state === "passed" ? "opacity-100" : "opacity-0"
+                      }`}
+                    />
+                  </span>
+                  <span className={`relative font-mono ${lit ? "" : "text-muted"}`}>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span className="relative">{step}</span>
+                </li>
+              );
+            })}
+          </ol>
+
+          <Account label="Account B" paise={balanceB} slotRef={(el) => {
+              slotRefs.current[8] = el;
+            }} />
+
+          <span
+            ref={tokenRef}
+            aria-hidden="true"
+            className="absolute left-0 top-0 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-ink font-sans text-lg font-medium text-paper will-change-transform"
+          >
+            ₹
+          </span>
+        </div>
+        <p className="mt-4 text-sm text-muted">If any step inside the transaction fails, nothing is written.</p>
+      </div>
+
+      {/* Ledger */}
+      <table className="w-full border-collapse font-mono text-sm lg:col-start-2 lg:row-start-3 lg:self-start">
+        <caption className="sr-only">Ledger entries for this simulation</caption>
+        <thead>
+          <tr className="border-b border-ink text-left text-muted">
+            <th scope="col" className="w-16 py-2 pr-2 font-normal">#</th>
+            <th scope="col" className="py-2 pr-2 font-normal">Account</th>
+            <th scope="col" className="py-2 pr-2 font-normal">Type</th>
+            <th scope="col" className="py-2 text-right font-normal">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.length === 0 ? (
             <tr>
-              <th scope="row" colSpan={3} className="text-left font-normal text-muted">
-                Total credits
-              </th>
-              <td className="text-right tabular-nums">{formatRupees(totalCredits)}</td>
-            </tr>
-            <tr>
-              <td colSpan={4} className="pt-2 text-accent">
-                {totalDebits === totalCredits ? "Balanced: debits equal credits" : "Not balanced"}
+              <td colSpan={4} className="py-5 font-sans text-muted">
+                Send a transfer to see both sides of the entry.
               </td>
             </tr>
-          </tfoot>
-        </table>
-      </div>
+          ) : (
+            entries.map((e, i) => {
+              const state = rows[e.txn] ?? "posted";
+              const look =
+                state === "reserved"
+                  ? "invisible translate-y-1.5 opacity-0"
+                  : state === "pending"
+                    ? "text-muted"
+                    : "";
+              return (
+                <tr
+                  key={`${e.txn}-${e.type}`}
+                  className={`transition-[opacity,transform] duration-300 ${look} ${
+                    e.type === "CREDIT" || i === entries.length - 1 ? "border-b border-line" : ""
+                  }`}
+                >
+                  <td className="py-2 pr-2 text-muted">
+                    {e.type !== "DEBIT" ? (
+                      ""
+                    ) : state === "pending" ? (
+                      <span className="rounded-[3px] border border-dashed border-muted px-1 py-px text-[11px] uppercase tracking-wider">
+                        Pending
+                      </span>
+                    ) : (
+                      e.txn
+                    )}
+                  </td>
+                  <td className="py-2 pr-2">Account {e.account}</td>
+                  <td className="py-2 pr-2">{e.type}</td>
+                  <td className="py-2 text-right tabular-nums">{formatRupees(e.paise)}</td>
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-ink">
+            <th scope="row" colSpan={3} className="pt-2 text-left font-normal text-muted">
+              Total debits
+            </th>
+            <td className="pt-2 text-right tabular-nums">{formatRupees(shownDebits)}</td>
+          </tr>
+          <tr>
+            <th scope="row" colSpan={3} className="text-left font-normal text-muted">
+              Total credits
+            </th>
+            <td className="text-right tabular-nums">{formatRupees(shownCredits)}</td>
+          </tr>
+          <tr>
+            <td colSpan={4} className="pt-2">
+              {totalDebits === totalCredits ? "Balanced: debits equal credits" : "Not balanced"}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+function Account({
+  label,
+  paise,
+  slotRef,
+}: {
+  label: string;
+  paise: number;
+  slotRef: (el: HTMLElement | null) => void;
+}) {
+  return (
+    <div className="relative flex items-center gap-3">
+      <span
+        ref={slotRef}
+        aria-hidden="true"
+        className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted bg-paper"
+      />
+      <p className="flex flex-1 flex-wrap items-baseline justify-between gap-x-3 font-mono text-sm">
+        <span className="text-muted">{label}</span>
+        <span className="text-base tabular-nums">{formatRupees(paise)}</span>
+      </p>
     </div>
   );
 }

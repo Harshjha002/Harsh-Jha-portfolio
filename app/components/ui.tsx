@@ -14,6 +14,7 @@ export function SectionHeading({
   title,
   hidden,
   aside,
+  large = false,
 }: {
   id: string;
   number: string;
@@ -22,7 +23,9 @@ export function SectionHeading({
   /** Set to give the heading a second side that shows on hover, tap or Enter. */
   hidden?: HiddenLine;
   aside?: ReactNode;
+  large?: boolean;
 }) {
+  const size = large ? "text-5xl sm:text-7xl" : "text-3xl sm:text-4xl";
   return (
     <header className="border-t-2 border-ink pt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
@@ -38,7 +41,7 @@ export function SectionHeading({
           <FlipLine line={hidden} />
         </h2>
       ) : (
-        <h2 id={id} className="mt-3 text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+        <h2 id={id} className={`mt-3 font-semibold leading-tight tracking-tight ${size}`}>
           {title}
         </h2>
       )}
