@@ -17,7 +17,7 @@ import { buttonStyles } from "./ui";
 type Run = { id: number; failed: boolean; history: Message[] };
 type Stage = "idle" | "gather" | "out" | "thinking" | "back" | "failed";
 
-// The diagram has a fixed height, so the wire's ends are known.
+// The wire is drawn on a 100 x 148 grid that stretches to fit the diagram.
 const HEIGHT = 148;
 const START = HEIGHT / 2;
 const END: Record<Provider, number> = { gemini: 33, ollama: 115 };
@@ -34,6 +34,7 @@ export default function ChatDemo() {
   const [history, setHistory] = useState<Message[]>([]);
   const [stage, setStage] = useState<Stage>("idle");
   const [lit, setLit] = useState(0);
+  const [keeping, setKeeping] = useState(false);
 
   const book = useRef<Message[]>([]);
   const run = useRef<Run | null>(null);
@@ -46,7 +47,7 @@ export default function ChatDemo() {
   const travel = useMotionValue(0);
   const wire = useTransform(end, (y) => `M0 ${START} C50 ${START} 50 ${y} 100 ${y}`);
   const packetX = useTransform(travel, (t) => `${alongX(t)}%`);
-  const packetY = useTransform(() => alongY(travel.get(), end.get()) - 18);
+  const packetY = useTransform(() => `${(alongY(travel.get(), end.get()) / HEIGHT) * 100}%`);
 
   const status = stage === "failed" ? failure[provider] : sharedHistoryNote(provider, history);
   const packet = stage === "out" || stage === "back";
@@ -102,15 +103,24 @@ export default function ChatDemo() {
     finishCurrent();
     setStage("idle");
     setProvider(next);
+    setKeeping(book.current.length > 0 && !prefersReducedMotion());
     if (prefersReducedMotion()) end.jump(END[next]);
     else end.set(END[next]);
   }
 
-  // Newest message in view, inside the box only.
+  // The newest question goes to the top of the box, so no line is cut in half.
   useEffect(() => {
     const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
+    const newest = log?.children[history.length - 2] as HTMLElement | undefined;
+    if (log && newest) log.scrollTop = newest.offsetTop - 12;
   }, [history]);
+
+  // While the wire swings, the history lights up: it is the part that stays.
+  useEffect(() => {
+    if (!keeping) return;
+    const timer = setTimeout(() => setKeeping(false), ms.travel);
+    return () => clearTimeout(timer);
+  }, [keeping]);
 
   // Animations play only on screen: leaving mid-run shows the result.
   useEffect(() => {
@@ -139,7 +149,7 @@ export default function ChatDemo() {
                   name={`${name}-question`}
                   checked={question === i}
                   onChange={() => setQuestion(i)}
-                  className="h-4 w-4 shrink-0 cursor-pointer accent-ink"
+                  className="h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-full border border-muted transition-[border-width] checked:border-[5px] checked:border-ink focus-visible:rounded-full"
                 />
                 {text}
               </label>
@@ -192,15 +202,15 @@ export default function ChatDemo() {
         <div
           ref={diagramRef}
           aria-hidden="true"
-          className="grid grid-cols-[auto_minmax(3rem,1fr)_auto]"
-          style={{ height: HEIGHT }}
+          className="grid h-40 grid-cols-[auto_minmax(3rem,1fr)_auto] lg:h-56"
         >
-          <div className="grid gap-2">
+          {/* The bracket: all three parts travel as one message. */}
+          <div className="grid gap-2 border-r-2 border-ink pr-2 lg:gap-3 lg:pr-3">
             {slips.map((slip, i) => (
               <div
                 key={slip}
-                className={`flex h-11 items-center justify-between gap-3 rounded-[4px] border px-3 transition-colors ${
-                  lit > i ? "border-ink bg-ink text-paper" : "border-muted text-ink"
+                className={`flex items-center justify-between gap-3 rounded-[4px] border px-2.5 transition-colors lg:min-w-48 lg:px-5 ${
+                  lit > i || (keeping && i === 1) ? "border-ink bg-ink text-paper" : "border-muted text-ink"
                 }`}
               >
                 {slip}
@@ -215,21 +225,21 @@ export default function ChatDemo() {
                 d={wire}
                 fill="none"
                 stroke="var(--ink)"
-                strokeWidth="2"
-                strokeDasharray={stage === "failed" ? "3 7" : undefined}
+                strokeWidth="3"
+                strokeDasharray={stage === "failed" ? "3 9" : undefined}
                 vectorEffect="non-scaling-stroke"
               />
             </svg>
-            <m.div style={{ x: packetX, y: packetY }} className="absolute inset-x-0 top-0">
+            <m.div style={{ x: packetX, y: packetY }} className="absolute inset-0">
               <span
-                className={`absolute -left-[18px] flex h-9 w-9 flex-col items-center justify-center gap-1 rounded-[4px] border-2 border-ink transition-opacity ${
+                className={`absolute -left-5 -top-5 flex h-10 w-10 flex-col items-center justify-center gap-1 lg:-left-7 lg:-top-7 lg:h-14 lg:w-14 lg:gap-1.5 rounded-[4px] border-2 border-ink transition-opacity ${
                   packet ? "opacity-100" : "opacity-0"
                 } ${stage === "back" ? "bg-ink" : "bg-panel"}`}
               >
                 {stage === "back" ? (
-                  <span className="h-0.5 w-4 bg-paper" />
+                  <span className="h-0.5 w-5 bg-paper lg:w-7" />
                 ) : (
-                  slips.map((slip) => <span key={slip} className="h-0.5 w-4 bg-ink" />)
+                  slips.map((slip) => <span key={slip} className="h-0.5 w-5 bg-ink lg:w-7" />)
                 )}
               </span>
             </m.div>
@@ -242,7 +252,7 @@ export default function ChatDemo() {
               return (
                 <div
                   key={id}
-                  className={`flex h-[66px] min-w-24 items-center justify-center gap-2 rounded-[4px] px-4 transition-colors sm:min-w-40 ${
+                  className={`flex min-w-24 items-center justify-center gap-2 rounded-[4px] px-4 transition-colors sm:min-w-44 ${
                     busy
                       ? "border-2 border-ink bg-ink text-paper"
                       : chosen
@@ -266,11 +276,11 @@ export default function ChatDemo() {
           role="log"
           aria-label="Chat history"
           tabIndex={0}
-          className="h-52 space-y-3 overflow-y-auto py-3 leading-6"
+          className="relative h-48 overflow-y-auto py-3 leading-6"
         >
           {history.length === 0 && <p className="text-muted">Pick a question and press Send.</p>}
           {history.map((message, i) => (
-            <m.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+            <m.div key={i} className="pb-3 last:min-h-40" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
               <p className="font-mono text-muted">
                 {message.from === "you" ? "You" : `${providerName[message.from]} · Prepared reply`}
               </p>
