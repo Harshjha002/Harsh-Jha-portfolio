@@ -22,7 +22,7 @@ function Scene({ project, details, times, draw }: Props & { times: readonly numb
     <Stage
       project={project}
       details={details}
-      caption={project.subtitle}
+      caption={project.caption}
       scene={
         <div ref={ref} aria-hidden="true" data-scene={step} data-last={step === times.length} className="absolute inset-0">
           {draw(step)}

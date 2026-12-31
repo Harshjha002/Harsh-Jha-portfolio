@@ -5,6 +5,7 @@ import { useSpring } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { spring } from "@/lib/motion";
 import { profile } from "@/lib/profile";
+import { tidy } from "@/lib/text";
 import { useSide, type Side } from "./SideProvider";
 import { buttonStyles, ExternalLink } from "./ui";
 import { useLens } from "./useLens";
@@ -70,8 +71,8 @@ function Face({ side, turned }: { side: Side; turned?: Phrase | null }) {
       <div className="grid items-end gap-6 lg:grid-cols-[1fr_auto] lg:gap-12">
         <p data-phrase={1} className="max-w-[58ch] text-lg leading-relaxed text-muted">
           <Swap
-            shown={hiddenAt(1) ? twoSides.hero.otherText : hero.text}
-            spare={hiddenAt(1) ? hero.text : twoSides.hero.otherText}
+            shown={tidy(hiddenAt(1) ? twoSides.hero.otherText : hero.text)}
+            spare={tidy(hiddenAt(1) ? hero.text : twoSides.hero.otherText)}
           />
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-4">

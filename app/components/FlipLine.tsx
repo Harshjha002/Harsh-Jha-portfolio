@@ -12,7 +12,7 @@ function Mark({ turned }: { turned: boolean }) {
     <span
       aria-hidden="true"
       // The first line is short, so the mark sits beside it and takes no width.
-      className={`absolute right-5 top-4 block h-9 w-9 overflow-hidden rounded-full border-2 border-ink sm:right-8 sm:h-14 sm:w-14 lg:top-6 lg:h-20 lg:w-20 ${turned ? "rotate-180" : ""}`}
+      className={`absolute right-5 top-3.5 block h-6 w-6 overflow-hidden rounded-full border-2 border-ink sm:right-8 sm:top-4 sm:h-14 sm:w-14 lg:top-6 lg:h-20 lg:w-20 ${turned ? "rotate-180" : ""}`}
     >
       <span className="block h-full w-1/2 bg-ink" />
     </span>
@@ -61,7 +61,7 @@ export default function FlipLine() {
         else if (e.detail > 0) show(e.currentTarget, e.clientX, e.clientY);
         else show(e.currentTarget);
       }}
-      className="hero-type relative -mx-5 grid w-[calc(100%+2.5rem)] cursor-pointer overflow-hidden text-left font-heading font-semibold sm:-mx-8 sm:w-[calc(100%+4rem)]"
+      className="hero-type relative [--fit:11.6] [--most:6.3rem] -mx-5 grid w-[calc(100%+2.5rem)] cursor-pointer overflow-hidden text-left font-heading font-semibold sm:-mx-8 sm:w-[calc(100%+4rem)]"
     >
       <span className={text} aria-hidden={open}>
         {front}

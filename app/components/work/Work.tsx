@@ -54,7 +54,7 @@ export default function Work() {
       // The buttons and links answer at once here: only transform and opacity move.
       className="overflow-x-clip border-y border-line bg-panel [&_:is(a,button)]:transition-none"
     >
-      <Container className="grid content-center gap-x-16 pb-3 pt-1 sm:py-10 lg:min-h-[calc(100svh-4.5rem)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:py-5">
+      <Container className="grid content-center gap-x-16 pb-3 sm:py-10 lg:min-h-[calc(100svh-4.5rem)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:py-5">
         <div>
           <h2 id="work-heading" className="text-base/6 font-normal text-muted">
             <span className="font-mono">Work</span>

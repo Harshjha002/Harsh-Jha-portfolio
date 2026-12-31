@@ -5,6 +5,7 @@ import { useId } from "react";
 import { providerName, providers, questions, type Message } from "@/lib/chatDemo";
 import { ease, ms, s } from "@/lib/motion";
 import type { Project } from "@/lib/projects";
+import { tidy } from "@/lib/text";
 import { control, Line, move, Stop, Token } from "./shapes";
 import { Stage, type Details } from "./Stage";
 import type { ChatDemo } from "./useChat";
@@ -25,7 +26,7 @@ export default function ChatStage({ project, details, demo }: { project: Project
     <Stage
       project={project}
       details={details}
-      caption={demo.status || project.subtitle}
+      caption={demo.status || project.caption}
       note="Simulation, no real AI call"
       scene={
         <div ref={scene} data-chat={stage} className="absolute inset-0 flex flex-col justify-between sm:flex-row sm:items-center sm:gap-10">
@@ -43,8 +44,8 @@ export default function ChatStage({ project, details, demo }: { project: Project
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: s(ms.flood), ease: ease.move }}
                   >
-                    <p data-reply className="mt-1 lg:mt-2">
-                      {reply.text}
+                    <p data-reply className="sm:mt-1 lg:mt-2">
+                      {tidy(reply.text)}
                     </p>
                     <p className="mt-1 font-sans text-base/5 font-normal text-muted lg:mt-2 lg:leading-6">{speaker(reply.from)}</p>
                   </m.div>

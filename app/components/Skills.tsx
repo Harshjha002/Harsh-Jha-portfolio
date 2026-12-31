@@ -4,9 +4,9 @@ import { Container, SectionHeading, sectionSpacing } from "./ui";
 /** Set by weight: the main tools very large, the rest medium, what comes next outlined. */
 const looks: Record<string, string> = {
   Main: "skill-type gap-x-[0.3em]",
-  Learning: "outlined gap-x-8 text-[2.5rem] leading-[1.1] tracking-[-0.02em] sm:text-6xl",
+  Learning: "outlined gap-x-4 text-2xl leading-snug tracking-[-0.02em] sm:gap-x-8 sm:text-5xl",
 };
-const medium = "gap-x-6 text-2xl leading-snug tracking-[-0.02em] sm:gap-x-8 sm:text-4xl";
+const medium = "gap-x-6 text-[1.375rem] leading-snug tracking-[-0.02em] sm:gap-x-8 sm:text-4xl";
 
 export default function Skills() {
   return (

@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { Project } from "@/lib/projects";
+import { joined, tidy } from "@/lib/text";
 import { ExternalLink } from "../ui";
 import TurnLine from "./TurnLine";
 
@@ -25,7 +26,7 @@ export function Stage({
   project: Project;
   details: Details;
   scene: ReactNode;
-  /** What just happened, or what the project is. */
+  /** The project's own line, or what just happened. */
   caption: string;
   /** Says that a scene is a simulation. */
   note?: string;
@@ -42,19 +43,19 @@ export function Stage({
       <div data-stage-scene className="stage-scene relative mt-(--gap) font-heading font-semibold">
         {scene}
       </div>
-      <div className="mt-(--gap) flex h-15 flex-col-reverse justify-end text-base/5 sm:h-10 lg:leading-6 sm:flex-row sm:justify-between sm:gap-8 lg:h-12 xl:h-6">
-        <p role="status" className="max-sm:h-10">
-          {caption}
+      <div className="mt-(--gap) flex h-20 flex-col-reverse justify-end text-base/5 sm:h-10 lg:leading-6 sm:flex-row sm:justify-between sm:gap-8 lg:h-12">
+        <p role="status" className="max-sm:h-15">
+          {tidy(caption)}
         </p>
         {note && <p className="shrink-0 text-muted">{note}</p>}
       </div>
-      <div data-stage-controls className="mt-4 h-24 sm:h-12">
+      <div data-stage-controls className="mt-2 h-24 sm:mt-4 sm:h-12">
         {controls}
       </div>
       <div className="mt-(--gap) flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-line pt-3">
         <p className="min-h-12 text-muted max-xl:w-full sm:min-h-0 xl:mr-auto">
           <span className="sr-only">Stack: </span>
-          {project.stack.join(" · ")}
+          {joined(project.stack)}
         </p>
         <ExternalLink href={project.github}>
           Source<span className="sr-only"> of {project.title} on GitHub</span>

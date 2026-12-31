@@ -5,6 +5,7 @@ import { balanceOf, stops } from "@/lib/ledger";
 import { formatRupees } from "@/lib/money";
 import { cssEase, ms, prefersReducedMotion } from "@/lib/motion";
 import type { Project } from "@/lib/projects";
+import { tidy } from "@/lib/text";
 import { control, fade, Line, move, Stop, Token, type Tone } from "./shapes";
 import { Stage, type Details } from "./Stage";
 import type { LedgerDemo } from "./useLedger";
@@ -32,7 +33,7 @@ export default function LedgerStage({ project, details, demo }: { project: Proje
       <Stage
         project={project}
         details={details}
-        caption={status?.text ?? project.hint!}
+        caption={status?.text ?? project.caption}
         note="Simulation, runs in your browser"
         scene={
           <div ref={scene} data-path className="absolute inset-0">
@@ -165,7 +166,7 @@ function Flood({ state, text }: { state: "off" | "open" | "closing"; text: strin
         className="stage-scene absolute inset-x-(--bleed) top-[calc(0.75rem+2*var(--big)+var(--gap))]"
         style={{ ...move(open ? ms.flood : ms.quick, "opacity"), opacity: open ? 1 : 0 }}
       >
-        {text}
+        {tidy(text)}
       </p>
     </div>
   );

@@ -4,6 +4,7 @@ import { useInView, useScroll } from "motion/react";
 import * as m from "motion/react-m";
 import { useRef } from "react";
 import { experience, type ExperienceEntry } from "@/lib/experience";
+import { joined, tidy } from "@/lib/text";
 import { Container, SectionHeading, sectionSpacing } from "./ui";
 import { useStill } from "./useStill";
 
@@ -53,10 +54,10 @@ function Job({ job, still }: { job: ExperienceEntry; still: boolean }) {
       <p className="mt-3 text-lg">
         {job.company} <span aria-hidden="true">·</span> {job.location}
       </p>
-      <p className="mt-3 max-w-[60ch] text-lg leading-relaxed">{job.summary}</p>
+      <p className="mt-3 max-w-[60ch] text-lg leading-relaxed">{tidy(job.summary)}</p>
       <p className="mt-3 font-mono">
         <span className="sr-only">Stack: </span>
-        {job.stack.join(" · ")}
+        {joined(job.stack)}
       </p>
     </li>
   );

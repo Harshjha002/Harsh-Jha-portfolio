@@ -20,19 +20,18 @@ export type EducationEntry = {
 
 export const profile = {
   name: "Harsh Jha",
-  role: "Full Stack AI Engineer",
+  role: "Python Full Stack Developer",
   siteUrl: "https://harsh-jha-theta.vercel.app",
   description:
-    "Full stack AI engineer working with Python, FastAPI, React and PostgreSQL, and building with Gemini and local models through Ollama.",
+    "Python full stack developer working with FastAPI, React and PostgreSQL. Projects include a double-entry ledger and a chatbot for Gemini and local models.",
 
   hero: {
     heading: "I build software where the numbers have to be right.",
-    text: "I work with FastAPI, React and PostgreSQL. I've built a double-entry ledger in Node.js and automated mortgage-data collection. Now I'm building AI into software too.",
+    text: "I work on a live ERP where every bill and every stock count has to match. FastAPI, React and PostgreSQL, every day.",
   },
 
   /**
-   * The site has two sides: the full stack developer, and the hidden AI builder.
-   * Hovering a line shows the second version. \n marks a line break.
+   * The site has two sides. Hovering a line shows the second version. \n marks a line break.
    */
   twoSides: {
     hero: {
@@ -42,17 +41,17 @@ export const profile = {
       rest: "the numbers\nhave to be right.",
       /** The words of the hidden side that get an underline. */
       underlined: ["ship", "fast"],
-      otherText: "AI helps me move faster. I still read, test and understand the code I ship.",
+      otherText: "Send it twice. Send five at once. The balance still holds.",
     },
-    work: { seen: "Sent twice.\nMoved once.", other: "I sent it twice.\nIt moved once." },
+    work: { seen: "Sent twice.\nMoved once.", other: "Every\ntransfer balances." },
     ai: { seen: "One chat.\nTwo models.", other: "Gemini in the cloud.\nOllama on my laptop." },
-    contact: { seen: "Open to\ninteresting\nconversations.", other: "Bring me\na hard\nproblem." },
+    contact: { seen: "Open to\ninteresting conversations.", other: "Bring me\na hard problem." },
     allFound: "You found all four. You look closely. I like that.",
   },
 
   howIShip: {
-    lines: ["I decide how it works.", "AI helps me build it faster.", "I test it until I trust it."],
-    proof: "Nivora Ledger: 43 automated tests, including 5 transfers at once where only 1 succeeds.",
+    lines: ["I work out what can go wrong.", "I build it, then try to break it.", "I ship it when the tests agree."],
+    proof: "Nivora Ledger has 43 automated tests. In one, 5 transfers arrive together and only 1 gets through.",
   },
 
   resume: "/assets/Resume.pdf",

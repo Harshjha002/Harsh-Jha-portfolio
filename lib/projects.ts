@@ -34,9 +34,11 @@ export type Project = {
   summary: string;
   /** The one large line of the project's stage. \n marks the line break. */
   line: string;
+  /** The small line under the scene. */
+  caption: string;
   /** The line has a second side: see twoSides in lib/profile.ts. */
   hidden?: "work" | "ai";
-  /** What to do first, for a scene with controls. */
+  /** What to do first, shown in an empty scene. */
   hint?: string;
   /** Extra detail lines, shown where the section has room. */
   details?: string[];
@@ -59,8 +61,8 @@ export const projects: Project[] = [
     summary:
       "A wallet API where balances are never stored. They are calculated from a permanent, double-entry ledger.",
     line: "Sent twice.\nMoved once.",
+    caption: "A wallet API with double-entry records. A repeated request never becomes a second payment.",
     hidden: "work",
-    hint: "Press Send. Then try to pay twice.",
     github: "https://github.com/Harshjha002/nivora-ledger",
     live: "https://nivora-ledger.vercel.app/api-docs/",
     caseStudy: {
@@ -121,6 +123,7 @@ export const projects: Project[] = [
       "Each call sends the system prompt, the history and the new question. The question and reply are saved only after a reply arrives.",
     ],
     line: "One chat.\nTwo models.",
+    caption: "Start with Gemini, switch to a local model, and keep the same conversation.",
     hidden: "ai",
     hint: "Pick a question and press Send.",
     github: "https://github.com/Harshjha002/cli_chatbot_gemini_ai",
@@ -150,6 +153,7 @@ export const projects: Project[] = [
     summary:
       "Wallet backend with JWT sign-in, email OTP verification, transfers and QR payments. Uses row locking and idempotency keys for transfers, and Redis for rate limiting.",
     line: "One goes first.\nOne waits.",
+    caption: "Two transfers reach one wallet. The second waits its turn, so the balance stays right.",
     github: "https://github.com/Harshjha002/nivora-finance-backend",
   },
   {
@@ -163,6 +167,7 @@ export const projects: Project[] = [
     summary:
       "Q&A backend with non-blocking Spring WebFlux APIs. Kafka events update question view counts in the background.",
     line: "Answer now.\nCount later.",
+    caption: "Readers get the question straight away. The view count catches up in the background.",
     github: "https://github.com/Harshjha002/Nivora-Ask",
   },
   {
@@ -176,6 +181,7 @@ export const projects: Project[] = [
     summary:
       "Wallet transfers built as a multi-step Saga that can undo completed steps, with idempotency keys, row locking and a two-database sharding setup.",
     line: "One step fails.\nThe rest is undone.",
+    caption: "A transfer runs in three steps. If one fails, the finished ones are undone.",
     github: "https://github.com/Harshjha002/nivora-wallet",
   },
 ];

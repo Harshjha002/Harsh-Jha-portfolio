@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { totalOf } from "@/lib/ledger";
 import { formatRupees } from "@/lib/money";
 import type { Project } from "@/lib/projects";
+import { tidy } from "@/lib/text";
 import { ExternalLink, LedgerRow } from "../ui";
 import { speaker } from "./ChatStage";
 import type { ChatDemo } from "./useChat";
@@ -16,7 +17,7 @@ export default function WorkDetails({ project, ledger, chat }: { project: Projec
       <p className="mt-1 text-muted">{project.subtitle}</p>
       {[project.summary, ...(project.details ?? [])].map((text) => (
         <p key={text} className="mt-4 max-w-[68ch] leading-relaxed">
-          {text}
+          {tidy(text)}
         </p>
       ))}
 
@@ -26,7 +27,7 @@ export default function WorkDetails({ project, ledger, chat }: { project: Projec
             {chat.history.map((message, i) => (
               <li key={i}>
                 <span className="block text-muted">{speaker(message.from)}</span>
-                {message.text}
+                {tidy(message.text)}
               </li>
             ))}
           </ol>
@@ -42,7 +43,7 @@ export default function WorkDetails({ project, ledger, chat }: { project: Projec
                 {study.flow.map((step, i) => (
                   <li key={step} className="flex gap-4 py-1.5">
                     <span className="font-mono text-muted">{String(i + 1).padStart(2, "0")}</span>
-                    {step}
+                    {tidy(step)}
                   </li>
                 ))}
               </ol>
@@ -53,9 +54,9 @@ export default function WorkDetails({ project, ledger, chat }: { project: Projec
             </Part>
           </div>
           <dl className="mt-10 border-t border-line">
-            <LedgerRow label="Problem">{study.problem}</LedgerRow>
-            <LedgerRow label="Approach">{study.approach}</LedgerRow>
-            <LedgerRow label="Hardest part">{study.hardest}</LedgerRow>
+            <LedgerRow label="Problem">{tidy(study.problem)}</LedgerRow>
+            <LedgerRow label="Approach">{tidy(study.approach)}</LedgerRow>
+            <LedgerRow label="Hardest part">{tidy(study.hardest)}</LedgerRow>
             <LedgerRow label="Result">
               <ul className="space-y-2">
                 {study.result.map((line) => (
@@ -63,7 +64,7 @@ export default function WorkDetails({ project, ledger, chat }: { project: Projec
                     <span aria-hidden="true" className="font-mono">
                       ✓
                     </span>
-                    <span>{line}</span>
+                    <span>{tidy(line)}</span>
                   </li>
                 ))}
               </ul>

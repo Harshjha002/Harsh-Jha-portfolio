@@ -4,6 +4,7 @@ import { useScroll, useTransform, type MotionValue } from "motion/react";
 import * as m from "motion/react-m";
 import { useRef } from "react";
 import { profile } from "@/lib/profile";
+import { tidy } from "@/lib/text";
 import { Container } from "./ui";
 import { useStill } from "./useStill";
 
@@ -21,10 +22,10 @@ export default function HowIShip() {
         </h2>
         <div ref={list} className="mt-8 space-y-6 lg:mt-10 lg:space-y-4">
           {lines.map((line, i) => (
-            <Line key={line} text={line} progress={scrollYProgress} from={i / lines.length} to={(i + 1) / lines.length} />
+            <Line key={line} text={tidy(line)} progress={scrollYProgress} from={i / lines.length} to={(i + 1) / lines.length} />
           ))}
         </div>
-        <p className="mt-10 max-w-[68ch] text-lg leading-relaxed lg:mt-14">{proof}</p>
+        <p className="mt-10 max-w-[68ch] text-lg leading-relaxed lg:mt-14">{tidy(proof)}</p>
       </Container>
     </section>
   );

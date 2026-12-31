@@ -15,7 +15,7 @@ export const experience: ExperienceEntry[] = [
     company: "Airtech Solutions",
     location: "Navi Mumbai",
     summary:
-      "ERP for quotations, contracts, serial-level stock and rental billing.",
+      "I work on an ERP that takes a rental from enquiry to bill. It handles pro-rata charges, GST estimates and stock by serial number, and the server checks permissions for 8 user roles.",
     stack: ["FastAPI", "React", "TypeScript", "PostgreSQL"],
   },
   {
@@ -24,7 +24,7 @@ export const experience: ExperienceEntry[] = [
     company: "Invicto Labs",
     location: "Bangalore",
     summary:
-      "Node.js/Puppeteer automation that collects mortgage data from 100+ U.S. county websites, with Express APIs to run and monitor jobs.",
+      "Built automation that collects mortgage data from 100+ U.S. county websites, and the APIs to start and monitor each job.",
     stack: ["Node.js", "Puppeteer", "Express"],
   },
   {
@@ -32,7 +32,7 @@ export const experience: ExperienceEntry[] = [
     role: "Full Stack Developer Intern",
     company: "TRIOT Solutions",
     location: "Remote",
-    summary: "React frontend and Spring Boot APIs for a ride-booking platform.",
+    summary: "Built React screens and Spring Boot APIs for a ride-booking platform.",
     stack: ["React", "Spring Boot"],
   },
 ];
