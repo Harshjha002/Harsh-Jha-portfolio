@@ -168,7 +168,7 @@ h3 {
   --dot: 2rem;
   --disc: 5.5rem;
   --row: 5.5rem;
-  --flood: 60rem;
+  --flood: 75rem;
 }
 @media (min-width: 40rem) {
   .stage {
@@ -178,7 +178,7 @@ h3 {
     --dot: 3rem;
     --disc: 10rem;
     --row: 8rem;
-    --flood: 90rem;
+    --flood: 100rem;
   }
 }
 @media (min-width: 64rem) {
