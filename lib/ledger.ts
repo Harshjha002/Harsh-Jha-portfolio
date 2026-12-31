@@ -48,8 +48,6 @@ function newKey(): string {
   return `${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
 }
 
-const shortKey = (key: string) => `${key.slice(0, 8)}…`;
-
 /** A new request with a new key. Returns the next book and what happened. */
 export function send(book: Book, amount: string): { book: Book; outcome: Outcome } {
   const paise = parsePaise(amount);
@@ -65,6 +63,10 @@ export function send(book: Book, amount: string): { book: Book; outcome: Outcome
 
   const key = newKey();
   const txn = (book.last?.txn ?? 0) + 1;
+  const text =
+    txn === 1
+      ? `Paid once: ${formatRupees(paise)}. Now send the same payment again.`
+      : `New payment, new key: ${formatRupees(paise)} moved.`;
   return {
     book: {
       entries: [
@@ -79,7 +81,7 @@ export function send(book: Book, amount: string): { book: Book; outcome: Outcome
       kind: "send",
       txn,
       paise,
-      status: { tone: "ok", text: `Transfer ${txn} written: ${formatRupees(paise)} from A to B, key ${shortKey(key)}` },
+      status: { tone: "ok", text },
     },
   };
 }
@@ -93,6 +95,6 @@ export function retry(book: Book): Outcome | null {
   if (!last) return null;
   const txn = book.processed[last.key];
   if (txn === undefined) return null;
-  const text = `Already done. Nothing moved twice. Key ${shortKey(last.key)} returned transfer ${txn}.`;
+  const text = "Same key, so nothing moved. Still paid once.";
   return { kind: "stop", stopAt: KEY_CHECK, tone: "stopped", status: { tone: "info", text } };
 }

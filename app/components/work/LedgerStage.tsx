@@ -12,8 +12,10 @@ import type { LedgerDemo } from "./useLedger";
 import { useLeave } from "./useScene";
 
 const last = stops.length - 1;
+/** Wide enough for the longest name, so the buttons keep their place when the names change. */
+const buttonSize = "whitespace-nowrap max-sm:flex-1 max-sm:px-1 sm:min-w-40";
 
-/** A transfer runs along one path. A retry is stopped, and crimson fills the stage. */
+/** A transfer runs along one path. A repeat is stopped, and crimson fills the stage. */
 export default function LedgerStage({ project, details, demo }: { project: Project; details: Details; demo: LedgerDemo }) {
   const input = useId();
   const { view, status, entries, rows } = demo;
@@ -97,11 +99,17 @@ export default function LedgerStage({ project, details, demo }: { project: Proje
                 className={`${control.field} w-full pl-8 sm:w-36`}
               />
             </div>
-            <button type="submit" className={`${control.main} max-sm:grow`}>
-              Send
+            {/* The bright button is always the next thing to try: first pay, then repeat. */}
+            <button type="submit" className={`${demo.paid ? control.other : control.main} ${buttonSize}`}>
+              {demo.paid ? "New payment" : "Send"}
             </button>
-            <button type="button" onClick={demo.retry} disabled={entries.length === 0} className={`${control.other} max-sm:grow`}>
-              Retry
+            <button
+              type="button"
+              onClick={demo.retry}
+              disabled={!demo.paid}
+              className={`${demo.paid ? control.main : control.other} ${buttonSize}`}
+            >
+              Send same again
             </button>
           </form>
         }
