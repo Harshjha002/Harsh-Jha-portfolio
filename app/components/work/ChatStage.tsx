@@ -33,7 +33,8 @@ export default function ChatStage({ project, details, demo }: { project: Project
           <div role="log" aria-label="Newest reply" className="min-w-0 sm:mt-[calc((var(--scene)-11rem)/2)] sm:flex-1 sm:self-start">
             {question ? (
               <>
-                <p className="font-sans text-base/5 font-normal text-muted lg:leading-6">
+                {/* On phones the reply needs the room, and the question still shows in the list below. */}
+                <p className={`font-sans text-base/5 font-normal text-muted lg:leading-6 ${asked ? "" : "max-sm:sr-only"}`}>
                   <span className="sr-only">You: </span>
                   {question}
                 </p>

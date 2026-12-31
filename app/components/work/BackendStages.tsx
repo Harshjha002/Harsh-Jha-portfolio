@@ -72,9 +72,10 @@ export function FinanceStage(props: Props) {
                 </div>
                 {i === 1 && (
                   <span className="absolute inset-y-0 left-[55%] w-(--row) -translate-x-1/2">
+                    {/* Open, the lock stays as a crimson bar: this is where the second one waited. */}
                     <span
                       className="absolute inset-0 origin-bottom rounded-b-[4px] bg-stop"
-                      style={{ ...move(at(step, ms.flood)), transform: `scaleY(${locked ? 1 : 0})` }}
+                      style={{ ...move(at(step, ms.flood)), transform: `scaleY(${locked ? 1 : step >= 4 ? 0.14 : 0})` }}
                     />
                     <span className={`absolute inset-0 grid place-items-center text-on-stop ${fade(locked)}`}>Locked</span>
                   </span>
