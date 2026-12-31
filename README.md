@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Harsh Jha: portfolio
 
-## Getting Started
+My personal site. It shows five projects as small scenes you can play with, where I have worked, how I ship, and the tools I use.
 
-First, run the development server:
+The site has two sides. Move over the headline, or press the half circle in the header, to see the other one.
+
+**Live:** https://harsh-jha-theta.vercel.app
+
+![The first screen of the site, with a crimson circle showing the hidden side of the headline](docs/screenshot.png)
+
+## Stack
+
+- Next.js 16 (App Router) and React 19
+- TypeScript
+- Tailwind CSS 4
+- Motion for some of the animation
+
+## Run it
+
+You need Node.js 20.9 or newer.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Makes the production build |
+| `npm run start` | Serves the production build |
+| `npm run lint` | Runs ESLint |
+| `node scripts/check-contrast.mjs` | Checks the text contrast of both sides |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Where things are
 
-## Learn More
+- `lib/profile.ts`, `lib/projects.ts`, `lib/experience.ts`: all the text
+- `lib/ledger.ts`, `lib/money.ts`: the rules of the transfer simulation
+- `app/components/work/`: the project section
+- `lib/motion.ts`: every duration and curve
 
-To learn more about Next.js, take a look at the following resources:
+## How the transfer simulation stays correct
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The Nivora Ledger scene runs only in your browser. It is a simulation, not the real API. Each press is decided at once by plain functions in `lib/ledger.ts`, and the animation only shows the result, so fast presses can't lose or repeat a transfer. All money is counted in whole paise, never in decimals. Every transfer adds one debit and one credit of the same amount, and the balances are worked out from the starting amounts and those entries. Each new transfer gets its own key. Retry sends the last key again, the key is already known, and nothing is written.
