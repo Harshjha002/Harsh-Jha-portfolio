@@ -31,12 +31,14 @@ Then open http://localhost:3000.
 | `npm run build` | Makes the production build |
 | `npm run start` | Serves the production build |
 | `npm run lint` | Runs ESLint |
+| `npm test` | Tests the money rules with Node's own test runner. Needs Node.js 22.18 or newer |
 | `node scripts/check-contrast.mjs` | Checks the text contrast of both sides |
 
 ## Where things are
 
 - `lib/profile.ts`, `lib/projects.ts`, `lib/experience.ts`: all the text
 - `lib/ledger.ts`, `lib/money.ts`: the rules of the transfer simulation
+- `tests/`: the tests of those rules
 - `app/components/work/`: the project section
 - `lib/motion.ts`: every duration and curve
 
