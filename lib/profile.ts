@@ -26,7 +26,7 @@ export const profile = {
     "Python full stack developer working with FastAPI, React and PostgreSQL. Projects include a double-entry ledger and a chatbot for Gemini and local models.",
 
   hero: {
-    heading: "I build software where the numbers have to be right.",
+    heading: "I build software that stays right when things go wrong.",
     text: "I work on a live ERP where every bill and every stock count has to match. FastAPI, React and PostgreSQL, every day.",
   },
 
@@ -36,11 +36,11 @@ export const profile = {
   twoSides: {
     hero: {
       /** The first two lines turn over. The rest of the headline is the same on both sides. */
-      seen: "I build\nsoftware where",
-      other: "I ship\nsoftware fast, but",
-      rest: "the numbers\nhave to be right.",
+      seen: "I build\nsoftware that",
+      other: "I break\nsoftware so it",
+      rest: "stays right when\nthings go wrong.",
       /** The words of the hidden side that get an underline. */
-      underlined: ["ship", "fast"],
+      underlined: ["break"],
       otherText: "Send it twice. Send five at once. The balance still holds.",
     },
     work: { seen: "Sent twice.\nMoved once.", other: "Every\ntransfer balances." },
