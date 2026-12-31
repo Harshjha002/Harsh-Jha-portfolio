@@ -3,7 +3,6 @@ import Experience from "./components/Experience";
 import Header from "./components/Header";
 import Hero from "./components/Hero";
 import HowIShip from "./components/HowIShip";
-import Learning from "./components/Learning";
 import Skills from "./components/Skills";
 import Work from "./components/work/Work";
 
@@ -14,9 +13,8 @@ export default function Home() {
       <main id="main">
         <Hero />
         <Work />
-        <Learning />
-        <HowIShip />
         <Experience />
+        <HowIShip />
         <Skills />
         <Contact />
       </main>

@@ -18,8 +18,6 @@ export type EducationEntry = {
   institution: string;
 };
 
-export type LearningStep = { name: string; state: "Covered" | "Learning now" | "Next" };
-
 export const profile = {
   name: "Harsh Jha",
   role: "Full Stack AI Engineer",
@@ -104,16 +102,6 @@ export const skills: SkillGroup[] = [
   { label: "Have built with", items: ["Java", "Spring Boot"] },
   { label: "GenAI", items: ["Gemini API", "Ollama", "Streamlit"] },
   { label: "Learning", items: ["RAG", "LangChain", "LangGraph"] },
-];
-
-export const learningPath: LearningStep[] = [
-  { name: "Neural networks", state: "Covered" },
-  { name: "Tokens", state: "Covered" },
-  { name: "Transformers", state: "Covered" },
-  { name: "Prompting", state: "Learning now" },
-  { name: "RAG", state: "Next" },
-  { name: "LangChain", state: "Next" },
-  { name: "LangGraph", state: "Next" },
 ];
 
 export const education: EducationEntry[] = [

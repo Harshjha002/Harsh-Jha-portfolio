@@ -253,12 +253,6 @@ h3 {
   }
 }
 
-.step-type {
-  font-size: clamp(1.875rem, 7vw, 5.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-}
-
 /* Outlined type: not yet. The fill has the surface's colour and is painted over
    the stroke, which hides the lines where parts of a letter overlap. */
 .outlined {
